@@ -26,6 +26,9 @@ public partial class Darwin : Window {
     NativeRibbon addin;
     NativeCounter localCounter;
     bool learning;
+    readonly bool testing;
+    string preferenceDir=RankingSource.Folder;
+    Button[] sourceButtons=new Button[5];
     string notice="";
     string Recovery(int kind){return Path.Combine(Home,"restore-tabs-"+kind+".json");}
     [STAThread] public static int Main(string[] args){
@@ -47,16 +50,18 @@ public partial class Darwin : Window {
                 Library.All.Count+" ID records, "+c.Buttons.Length+" button candidates",
                 "Tabs: "+String.Join(", ",c.Groups.Select(x=>x.Name+" ("+x.Uses+")")),
                 "Top commands: "+String.Join(", ",c.Buttons.Take(8).Select(x=>x.Name+" ("+x.Uses+")")),
-                "Suggested count: "+c.Pick(true)
+                "Suggested count: "+c.Pick(true),
+                "Ranking: "+c.Source.Title+" ("+c.Source.Unit+")"
             }));
             return 0;
         }catch(Exception ex){File.WriteAllText(path,ex.Message);return 1;}
         finally{d.link.Disconnect();}
     }
     public Darwin(bool test){
+        testing=test;
         Title="Darwin Layout   /   SOLIDWORKS 2025";
-        Width=556;MinWidth=496;MaxWidth=660;
-        Height=Math.Min(780,SystemParameters.WorkArea.Height-20);MinHeight=460;
+        Width=602;MinWidth=556;MaxWidth=660;
+        Height=Math.Min(864,SystemParameters.WorkArea.Height-20);MinHeight=460;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Background=B(bg);Foreground=B(ink);FontFamily=new FontFamily("Segoe UI");UseLayoutRounding=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
@@ -79,6 +84,10 @@ public partial class Darwin : Window {
         catch{history=new Book();notice="Could not read usage.json. Showing fallback order.";}
         var tabs=link.Tabs();tabs.RequireIdle();
         current=new Levels(tabs,history,Levels.Read(Recovery(tabs.Kind)),Counts.Read(tabs.Kind));
+        try{
+            int key=RankingSource.ReadKey(preferenceDir,current.Kind);
+            if(key!=0)current=current.WithSource(history,RankingSource.Take(key,current.Kind,preferenceDir));
+        }catch(Exception ex){notice="Using local ranking. "+ex.Message;}
         addin=link.RibbonLink() as NativeRibbon;
         canMatch=addin!=null;learning=canMatch&&addin.IsLearning();
         match=current.Saved==null?canMatch:current.Saved.ButtonIds!=null;
@@ -124,6 +133,7 @@ public partial class Darwin : Window {
             apply=Btn("Restore original and exit",Apply,green,bg,44);
             Add(apply,Btn("Back",()=>{restore=false;Draw();}),status);return;
         }
+        DrawSources();
         Add(Cols(2,ModeButton(false,"Whole tabs",current.Groups.Length),ModeButton(true,"Individual buttons",current.Buttons.Length)),Spacer(13));
         var pool=current.Pool(match);
         if(selected<0)selected=current.PreviousCount(match);
@@ -166,7 +176,7 @@ public partial class Darwin : Window {
         var minus=Btn("−",()=>range.Value=selected-1,line);
         DockPanel.SetDock(minus,Dock.Left);controls.Children.Insert(0,minus);
         var auto=Btn("Frequent",()=>range.Value=current.Pick(match),soft,green,30);
-        auto.ToolTip="Keep enough to cover 80% of recorded opens, plus pins.";
+        auto.ToolTip="Cover 80% of this ranking’s total score, including pins.";
         var percentBlock=Across(percentage,Txt("   kept",13,muted));
         Add(Box(Stack(Row(percentBlock,auto),Spacer(7),controls,Spacer(5),
             Row(Cap("MOST USED"),Cap("EVERYTHING")),Spacer(10),summary,Spacer(3),coverage),card,14),Spacer(13));
@@ -176,7 +186,7 @@ public partial class Darwin : Window {
             Margin=M(12,0,4,0),VerticalAlignment=VerticalAlignment.Center,Visibility=match?Visibility.Visible:Visibility.Collapsed};
         var searchTitle=Cap("FIND  ",muted);searchTitle.Margin=M(0,0,6,0);
         var search=Row(query,reference);DockPanel.SetDock(searchTitle,Dock.Left);search.Children.Insert(0,searchTitle);
-        results=new ListBox{Height=202,Background=B(card),Foreground=B(ink),BorderThickness=new Thickness(0),
+        results=new ListBox{Height=171,Background=B(card),Foreground=B(ink),BorderThickness=new Thickness(0),
             HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=13};
         ScrollViewer.SetHorizontalScrollBarVisibility(results,ScrollBarVisibility.Disabled);
         VirtualizingStackPanel.SetIsVirtualizing(results,true);
@@ -225,6 +235,75 @@ public partial class Darwin : Window {
         range.ValueChanged+=(s,e)=>UpdatePreview();
         UpdatePreview();
     }
+    void DrawSources(){
+        int active=current.Source.Key;
+        sourceButtons[0]=Btn("My usage",()=>Choose(0),active==0?soft:card,active==0?green:ink,26);
+        Add(Row(Cap("RANK BY   /   "+current.Source.Title.ToUpperInvariant(),blue),
+            Across(sourceButtons[0],Btn("Sources…",()=>SourceInfo(active==0?1:active),card,blue,26))),Spacer(3));
+        for(int i=1;i<=4;i++){
+            int k=i;bool on=k==active;
+            bool imported=!offline&&File.Exists(RankingSource.FileName(preferenceDir,current.Kind,k));
+            var title=Txt(RankingSource.Titles[k],12,on?green:ink,true);
+            bool missing=(k==1||k==4)&&!RankingSource.HasMarkov;
+            var desc=Txt(imported?"Imported":missing?"Import needed":RankingSource.Labels[k],11,on?green:muted);
+            title.TextAlignment=desc.TextAlignment=TextAlignment.Center;
+            sourceButtons[k]=Btn(Stack(title,desc),()=>Choose(k),on?soft:card,ink,45);
+            sourceButtons[k].Padding=M(2,0,2,0);
+        }
+        Add(Cols(4,sourceButtons.Skip(1).ToArray()),Spacer(4),Txt(current.Source.Note,12,muted),Spacer(9));
+    }
+    void Choose(int key){
+        try{
+            var source=RankingSource.Take(key,current.Kind,offline?null:preferenceDir);
+            var next=current.WithSource(history,source);
+            if(!offline&&!testing)RankingSource.SaveKey(preferenceDir,current.Kind,key);
+            current=next;
+            selected=Math.Max(current.Minimum(match),selected);
+            ((ScrollViewer)Content).ScrollToTop();
+            Draw();
+        }catch(Exception ex){SourceInfo(key,ex.Message);}
+    }
+    void SourceInfo(int key,string error=""){
+        panel.Children.Clear();Header();((ScrollViewer)Content).ScrollToTop();
+        Add(Row(Txt("Ranking sources",21,ink,true),Btn("Back to preview",()=>Draw(),soft,green)),Spacer(12));
+        string[] explanations={"",
+            "Markov AI • CAD-1K Open v2. Darwin searched 114 SOLIDWORKS tasks for 41 tool names after action verbs. Each tool earns one point per matching task. Narrations can miss or misidentify clicks. Noncommercial use only (CC BY-NC 4.0).",
+            "SpacetimeML • CAD-CUA. Darwin counted each identifiable tool panel once per recording in a five-clip sample of part modeling. Only eight tools were mapped. Shared tools may transfer to other document types. CC BY 4.0.",
+            "The GUI Grounding benchmark requires access. This proxy uses seven likely toolbar clicks identified manually in three public SpacetimeML CAD-CUA recordings (CC BY 4.0). It overlaps the CAD-CUA sample. No restricted benchmark data was used.",
+            "Elder Research published a method without individual command counts. Darwin gives equal weight to relative task reach and total action mentions using the Markov AI sample (CC BY-NC 4.0). This score is an adaptation, not vendor telemetry."};
+        for(int i=1;i<=4;i++){
+            int k=i;
+            Add(Btn(RankingSource.Titles[i]+(key==i?"   ✓":""),()=>SourceInfo(k),key==i?soft:card,key==i?green:ink,30));
+        }
+        Add(Spacer(10),Box(Stack(Txt(explanations[key],13),Spacer(8),
+            Txt(RankingSource.Links[key],12,blue))),Spacer(10),
+            Txt("The selected source ranks tools first. Your own opens break ties. Tabs sum the scores of matching commands. Pins stay visible. Changing the source leaves SOLIDWORKS untouched until Apply.",13,muted),Spacer(12));
+        if(!offline){
+            Add(Txt("Use your own counts",16,ink,true),Spacer(5),
+                Txt("For this document type and source, import a CSV headed id,count with one SOLIDWORKS 2025 command ID and nonnegative count per row. A new import replaces the previous one. Local usage stays separate.",13,muted),
+                Spacer(8),Btn("Import counts…",()=>ImportCounts(key),card,blue));
+            string path=RankingSource.FileName(preferenceDir,current.Kind,key);
+            if(File.Exists(path))Add(Btn("Restore included ranking…",()=>{
+                if(MessageBox.Show(this,"Remove this source’s imported counts for this document type?","Restore ranking",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                try{File.Delete(path);Choose(key);}catch(Exception ex){SourceInfo(key,ex.Message);}
+            }));
+        }
+        bool missing=(key==1||key==4)&&!RankingSource.HasMarkov&&(offline||!File.Exists(RankingSource.FileName(preferenceDir,current.Kind,key)));
+        Add(Spacer(10),Txt(error,12,"#FFBE90"));
+        if(!missing)Add(Btn("Use this ranking",()=>Choose(key),green,bg,38));
+        else Add(Txt("This build has no Markov data. See Sources.md for optional setup.",12,muted));
+    }
+    void ImportCounts(int key){
+        var picker=new Microsoft.Win32.OpenFileDialog{Title="Import "+RankingSource.Titles[key]+" counts",Filter="CSV files (*.csv)|*.csv"};
+        if(picker.ShowDialog(this)!=true)return;
+        try{
+            if(new FileInfo(picker.FileName).Length>250000)throw new InvalidDataException("The CSV must be smaller than 250 KB.");
+            var data=RankingSource.Import(key,current.Kind,File.ReadAllLines(picker.FileName));
+            var path=RankingSource.FileName(preferenceDir,current.Kind,key);
+            RankingSource.Write(path,"id,count"+Environment.NewLine+String.Join(Environment.NewLine,data.Scores.Select(p=>p.Key+","+p.Value)));
+            Choose(key);
+        }catch(Exception ex){SourceInfo(key,ex.Message);}
+    }
     Button ModeButton(bool buttons,string title,int n){
         return Btn(title+"   ·   "+n,()=>{if(buttons==match)return;match=buttons;selected=-1;Draw();},
             match==buttons?soft:card,match==buttons?green:muted,37);
@@ -244,9 +323,10 @@ public partial class Darwin : Window {
             string hint=match?x.Name+"  /  "+Library.All[x.Id].Symbol+"  #"+x.Id:x.Name;
             if(hint.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
             bool on=kept.Contains(x);
+            if(current.Source.Key!=0)hint+="  ·  "+x.Personal+" local opens";
             rows.Add(new PreviewRow{Number=all?x.Id.ToString():i.ToString("D2"),Name=x.Name,Hint=hint,
                 State=x.Pin?"Pinned":on?"Keep":match?"Omit":"Hide",Color=on?green:muted,
-                Uses=x.Uses==0?"—":x.Uses+(x.Uses==1?" open":" opens")});
+                Uses=current.Source.Value(x.Uses,!match)});
         }
         if(all)foreach(var x in Library.All.Values.Where(v=>!v.Fits(current.Kind)).OrderBy(v=>v.Id)){
             string hint=x.Name+"  /  "+x.Symbol+"  #"+x.Id;
@@ -265,7 +345,9 @@ public partial class Darwin : Window {
         long total=pool.Sum(x=>x.Uses),used=kept.Sum(x=>x.Uses);
         summary.Text=count+" of "+pool.Length+(match?" buttons   /   "+Count(Library.Pages(count).Length,"Darwin Focus tab"):" tabs   /   "+current.Now.Length+" currently visible");
         int pins=kept.Count(x=>x.Pin);
-        coverage.Text=(total==0?"No recorded opens yet. Using the default order.":used+" of "+total+" recorded opens covered ("+((double)used/total).ToString("0%")+")")+
+        bool noSignal=total==0&&current.Source.Key!=0;
+        coverage.Text=(total==0?(noSignal?"No matches here. Choose a different source or mode.":"No recorded opens yet. Using the default order."):
+            used+" of "+total+(current.Source.Key==0?" local opens":match?(current.Source.Imported?" imported counts":current.Source.Key==1?" tool–task matches":current.Source.Key==2?" tool–clip matches":" "+current.Source.Unit):" summed points")+" covered ("+((double)used/total).ToString("0%")+")")+
             (pins>0?"   ·   "+Count(pins,"pin"):"");
         ShowList();
         details.Text=match?(canMatch?"Experimental. SOLIDWORKS must accept every button before Darwin hides your original tabs.":
@@ -277,7 +359,7 @@ public partial class Darwin : Window {
             same=current.IsCurrent(plan);expected=current.Signature(plan);
         }catch(Exception ex){status.Text=ex.Message;}
         apply.Content=offline?"Preview only":match&&!canMatch?"Button setup…":same?"Already applied":"Apply to SOLIDWORKS and exit";
-        apply.IsEnabled=!offline&&expected!=null&&!same;apply.Opacity=apply.IsEnabled?1:.5;
+        apply.IsEnabled=!offline&&expected!=null&&!same&&!noSignal;apply.Opacity=apply.IsEnabled?1:.5;
     }
     void SetupInfo(){ButtonSetup.Offer(this);}
     void Apply(){
@@ -290,7 +372,7 @@ public partial class Darwin : Window {
             var actual=link.Tabs();actual.RequireIdle();
             if(actual.Kind!=current.Kind)throw new Exception("The active document type changed. Review the new preview.");
             var bridge=link.RibbonLink();
-            Levels.Commit(actual,history,Recovery(actual.Kind),restore?-1:selected,match,bridge,expected,current.Opens);
+            Levels.Commit(actual,history,Recovery(actual.Kind),restore?-1:selected,match,bridge,expected,current.Opens,current.Source);
             StopLocal();link.Disconnect();Close();
         }catch(Exception ex){Refresh(ex.Message);}
         finally{applying=false;}

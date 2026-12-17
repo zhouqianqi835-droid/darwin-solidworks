@@ -7,7 +7,7 @@ using System.Web.Script.Serialization;
 sealed class RankedItem {
     public string Name,Group;
     public int Id,Order;
-    public long Uses,Peak;
+    public long Uses,Peak,Personal;
     public bool Pin;
     public double Tie;
     public override string ToString(){return Name;}
@@ -19,10 +19,16 @@ sealed class Levels {
     public readonly int Kind,Mode;
     public readonly RankedItem[] Buttons,Groups;
     public readonly Dictionary<int,int> Opens;
+    public readonly RankingSource Source;
+    public Levels WithSource(Book history,RankingSource source){
+        var snapshot=new Simulated{Kind=Kind,List=Names,Visible=new HashSet<string>(Now),Active=Active};
+        return new Levels(snapshot,history,Saved,Opens,source);
+    }
     public static Layout Read(string path){
         return !File.Exists(path)?null:new JavaScriptSerializer().Deserialize<Layout>(File.ReadAllText(path));
     }
-    public Levels(Tabs t,Book history,Layout saved,Dictionary<int,int> opens=null){
+    public Levels(Tabs t,Book history,Layout saved,Dictionary<int,int> opens=null,RankingSource source=null){
+        Source=source??RankingSource.Local;
         Opens=opens??new Dictionary<int,int>();
         Saved=saved;Kind=t.Kind;Mode=Kind==1?0:Kind;
         if(Kind<1||Kind>3||saved!=null&&saved.Type!=Kind)throw new Exception("Wrong document type for this backup.");
@@ -52,6 +58,13 @@ sealed class Levels {
                 }
             }
         }
+        foreach(var item in entries.Values){
+            item.Personal=item.Uses;
+            if(Source.Key!=0){
+                int n;Source.Scores.TryGetValue(item.Id,out n);
+                item.Uses=n;
+            }
+        }
         Buttons=Rank(entries.Values);
         var tabItems=new List<RankedItem>();
         var created=saved!=null&&saved.ButtonIds!=null?saved.Added:new string[0];
@@ -60,13 +73,13 @@ sealed class Levels {
             var assigned=Buttons.Where(c=>c.Group.Length>0&&String.Equals(c.Group,name.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
             tabItems.Add(new RankedItem{Name=name,Order=(Original.Contains(name)?0:10000)+index++,
                 Uses=assigned.Sum(e=>e.Uses),Peak=assigned.Select(e=>e.Uses).DefaultIfEmpty().Max(),
-                Pin=assigned.Any(e=>e.Pin),Tie=assigned.Sum(e=>e.Tie)});
+                Personal=assigned.Sum(e=>e.Personal),Pin=assigned.Any(e=>e.Pin),Tie=assigned.Sum(e=>e.Tie)});
         }
         Groups=Rank(tabItems);
     }
     static RankedItem[] Rank(IEnumerable<RankedItem> values){
         return values.OrderByDescending(x=>x.Uses).ThenByDescending(x=>x.Peak)
-            .ThenByDescending(x=>x.Pin).ThenByDescending(x=>x.Tie).ThenBy(x=>x.Order).ToArray();
+            .ThenByDescending(x=>x.Personal).ThenByDescending(x=>x.Pin).ThenByDescending(x=>x.Tie).ThenBy(x=>x.Order).ToArray();
     }
     public RankedItem[] Pool(bool buttons){return buttons?Buttons:Groups;}
     public int Minimum(bool buttons){return Pool(buttons).Count(x=>x.Pin||x==Pool(buttons)[0]);}
@@ -113,14 +126,14 @@ sealed class Levels {
         return proposal.ButtonIds==null||Saved!=null&&Saved.ButtonIds!=null&&Saved.ButtonIds.SequenceEqual(proposal.ButtonIds);
     }
     public string Signature(Layout plan){
-        return new JavaScriptSerializer().Serialize(new{Kind,Now,Active,Original,Initial,Saved,plan});
+        return new JavaScriptSerializer().Serialize(new{Kind,Now,Active,Original,Initial,Saved,source=Source.Key,plan});
     }
-    public static void Commit(Tabs actual,Book history,string path,int count,bool buttons,Ribbon bridge,string expected,Dictionary<int,int> opens=null){
+    public static void Commit(Tabs actual,Book history,string path,int count,bool buttons,Ribbon bridge,string expected,Dictionary<int,int> opens=null,RankingSource source=null){
         bool first;
         using(var guard=new System.Threading.Mutex(true,"Local\\DarwinCommandTabs2025",out first)){
             if(!first)throw new Exception("Another layout change is in progress.");
             try{
-                var baseline=new Levels(actual,history,Read(path),opens);
+                var baseline=new Levels(actual,history,Read(path),opens,source);
                 var plan=count<0?null:baseline.Plan(count,buttons);
                 if(expected!=baseline.Signature(plan))throw new Exception("The current layout changed. Check the preview and try again.");
                 if(plan!=null&&buttons&&bridge==null)throw new Exception("The Darwin Focus add-in is no longer active.");

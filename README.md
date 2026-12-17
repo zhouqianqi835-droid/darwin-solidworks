@@ -2,6 +2,12 @@
 
 **Open Darwin Layout.exe** with a part, assembly or drawing open. Finish any current command or sketch and click **Refresh**. Set how much to keep, review the list, and select **Apply to SOLIDWORKS and exit**. You can work directly in SOLIDWORKS. To undo, reopen Darwin with the same document type and choose **Restore original layout**.
 
+## Choose a ranking
+
+Under **Rank by**, click Markov CAD-1K, CAD-CUA, GUI Grounding (click proxy), or Elder Research (method only). **My usage** returns to local history. Click **Frequent** to recalculate the number of tools for the selected source. The preview changes immediately. Apply only after checking the result.
+
+See [source details and setup](Sources.md) for limitations, credits, the optional noncommercial Markov build, and importing real counts. The four options use two collections. The Grounding benchmark is restricted and the Elder report provides no underlying command table. Builds without Markov need imported counts for the Markov and Elder options.
+
 ## Set the percentage
 
 - **Whole tabs** uses the actual CommandManager tab list, including hidden tabs. Each tab keeps its stock buttons. In the checked part session, 8 of 24 tabs were visible. At 50%, Darwin would keep 12. At 100%, it would reveal all 24. Use Restore to return to the original eight.
@@ -24,6 +30,8 @@ The local SOLIDWORKS 2025 SP5 command enum contains 3,513 names, including inter
 These are estimates of toolbar eligibility. Some commands require a specific selection, editing mode, license or add-in. Third-party commands outside the enum may be missing. The host decides which button lists it accepts. [Library.cs](source/Native/Library.cs) loads the names. The optional [index generator](source/Native/index.cjs) uses the installed enum for numeric IDs because the help text contains some stale numbers. To regenerate [Index.cs](source/Native/Index.cs), extract the swCommands_e HTML page from the installed English 2025 SP5 api/swcommands.chm and run `source\Native\Reindex.ps1 -HelpPage <path-to-html>` with Node.js installed.
 
 ## Teach Darwin your workflow
+
+Select **My usage** for the local ranking described below. External rankings use their own scores, with personal opens breaking ties.
 
 1. Leave the full layout visible initially. Select **Learn from SOLIDWORKS while Darwin is open**, minimize Darwin and work normally. Finish your active command, then click **Refresh**. This stops the temporary listener and loads the saved counts. No installation is required.
 2. With the add-in loaded, **Save counts locally until SOLIDWORKS closes** instead starts a listener in SOLIDWORKS. It works after Darwin exits. Refresh to load the latest counts. Uncheck it to stop earlier. Both options start off. Close the optional Sync palette while learning to avoid counting the same opens twice.

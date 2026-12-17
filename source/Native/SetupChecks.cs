@@ -90,15 +90,58 @@ static class SetupChecks {
             Do(u,b,-1,file);Assert(u.Visible.SetEquals(names)&&u.Active==names[1],"wrong context");
         }
     }
+    internal static bool HasMarkov(){
+        return typeof(Darwin).Assembly.GetManifestResourceNames().Contains("Markov.csv");
+    }
+    static void CheckSources(string dir,string file){
+        var t=Part();var before=t.Visible.ToArray();var b=History();var original=new Levels(t,b,null);
+        var r=new TestRibbon{View=t};
+        for(int k=1;k<=4;k++){
+            RankingSource.SaveKey(dir,1,k);
+            Assert(RankingSource.ReadKey(dir,1)==k&&RankingSource.ReadKey(dir,2)==0,"per-kind preference");
+            var source=!HasMarkov()&&(k==1||k==4)?RankingSource.Markov(k,"id,tasks,cues\n59,10,30\n57,8,12"):RankingSource.Take(k,1,dir);
+            var ranked=original.WithSource(b,source);
+            int top=ranked.Buttons.First().Id;
+            Assert(top==new[]{0,59,46,43,59}[k],"unexpected first tool for "+source.Title+" "+top);
+            Assert(ranked.Buttons.First().Personal==0&&ranked.Groups[0].Name=="Sketch","source leaked into local history");
+            Assert(ranked.Pick(true)>0&&ranked.Pick(true)<=ranked.Buttons.Length,"coverage");
+            foreach(bool buttons in new[]{false,true}){
+                var plan=ranked.Plan(1,buttons);
+                Levels.Commit(t,b,file,1,buttons,buttons?r:null,ranked.Signature(plan),null,source);
+                Assert(t.Visible.SetEquals(plan.Compact)&&(!buttons||r.Result.Single()==top),"source apply");
+                var loaded=new Levels(t,b,Levels.Read(file),null,source);
+                Levels.Commit(t,b,file,-1,buttons,buttons?r:null,loaded.Signature(null),null,source);
+                Assert(t.Visible.SetEquals(before)&&t.Active=="Features"&&!File.Exists(file),"source restore");
+            }
+            foreach(int kind in new[]{2,3}){
+                var v=Part();v.Kind=kind;
+                var other=new Levels(v,b,null,null,source);
+                Assert(other.Buttons.All(x=>Library.Eligible(kind,x.Id)),"unsupported cross-context ID");
+            }
+            var path=RankingSource.FileName(dir,1,k);
+            RankingSource.Write(path,"id,count\n8,12\n38,5");
+            var custom=RankingSource.Take(k,1,dir);
+            Assert(custom.Imported&&original.WithSource(b,custom).Buttons[0].Id==8,"import");
+            File.Delete(path);
+        }
+        foreach(string bad in new[]{"id,count\n8,-1","id,count\n8,1\n8,2","id,count\n9999999,1","id,count\n8,0","id,count\n8,1,2","bogus"}){
+            try{RankingSource.Import(3,1,bad.Split('\n'));throw new Exception("Invalid import accepted");}
+            catch(InvalidDataException){}
+        }
+        Assert(original.Buttons[0].Name=="Sketch"&&original.Buttons[0].Uses==5,"local counts changed");
+        File.Delete(Path.Combine(dir,"ranking-1.txt"));
+        Directory.Delete(dir);
+    }
     public static int Run(string dir){
         var report=Path.Combine(dir,"setup-tests.txt");
         try{
             string path=Path.Combine(dir,Guid.NewGuid()+".json");
             Assert(ButtonSetup.PayloadCheck(),"button assembly missing");
             Sequences(path);
+            CheckSources(path+".sources",path);
             var result=Checks.Run();
             Darwin.Exercise(dir);
-            File.WriteAllText(report,result+Environment.NewLine+"PASS: all counts, frequency, pins, multiple pages, rollback, stale previews, restore, WPF search and slider. IDs "+Library.All.Count+
+            File.WriteAllText(report,result+Environment.NewLine+"PASS: four ranking sources, import, preferences, tab and button restore. Embedded Markov: "+HasMarkov()+Environment.NewLine+"PASS: all counts, frequency, pins, multiple pages, rollback, stale previews, restore, WPF search and slider. IDs "+Library.All.Count+
                 ", eligible union "+Library.All.Values.Count(x=>x.Mask!=0)+", part / assembly / drawing "+String.Join(" / ",Enumerable.Range(1,3).Select(k=>Library.All.Values.Count(x=>x.Fits(k)))));
             return 0;
         }catch(Exception e){File.WriteAllText(report,e.ToString());return 1;}
@@ -107,6 +150,7 @@ static class SetupChecks {
 public partial class Darwin {
     internal static void Exercise(string dir){
         var d=new Darwin(true);
+        d.preferenceDir=Path.Combine(dir,Guid.NewGuid().ToString());
         d.history=SetupChecks.History();
         var t=SetupChecks.Part();
         d.current=new Levels(t,d.history,null);d.offline=true;
@@ -117,6 +161,15 @@ public partial class Darwin {
         d.range.Value=1;d.range.Value=2.4;
         if(d.selected!=2||d.range.IsSnapToTickEnabled)throw new Exception("Continuous slider failed");
         d.canMatch=d.match=true;d.selected=-1;d.Draw();d.EditorImage(dir,"layout-buttons");
+        for(int k=1;k<=4;k++){
+            if(!SetupChecks.HasMarkov()&&(k==1||k==4))continue;
+            d.sourceButtons[k].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if(d.current.Source.Key!=k||d.selected!=3||!d.apply.IsEnabled)throw new Exception("Selector "+k);
+            d.EditorImage(dir,"layout-source-"+k);
+        }
+        d.SourceInfo(3);d.EditorImage(dir,"layout-sources");
+        d.Choose(0);
+        if(d.current.Source.Key!=0||d.current.Buttons[0].Uses!=5)throw new Exception("Local ranking");
         d.range.Value=d.range.Maximum;
         if(d.selected!=d.current.Buttons.Length||!d.percentage.Text.Contains("100"))throw new Exception("Max");
         d.EditorImage(dir,"layout-detailed");
@@ -139,7 +192,7 @@ public partial class Darwin {
     }
     void EditorImage(string dir,string name){
         var root=(FrameworkElement)Content;
-        int w=540,h=738;root.Width=w;root.Height=h;
+        int w=586,h=820;root.Width=w;root.Height=h;
         root.Measure(new Size(w,h));root.Arrange(new Rect(0,0,w,h));root.UpdateLayout();
         var image=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
         var v=new DrawingVisual();
