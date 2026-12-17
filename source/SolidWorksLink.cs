@@ -26,12 +26,13 @@ public class SolidWorksLink {
     }
     public string Revision;
     public Action<int> Opened;
-    public void Connect(){
+    public void Connect(bool observe=true){
         app=(ISldWorks)Marshal.GetActiveObject("SldWorks.Application");
         try{
             Revision=app.RevisionNumber();
             if(Revision.Split('.')[0]!="33")throw new InvalidOperationException("This build targets SOLIDWORKS 2025.");
         }catch{app=null;throw;}
+        if(!observe)return;
         try{
             handler=OnOpen;
             ComEventsHelper.Combine(app,events,PreOpen,handler);

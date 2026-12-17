@@ -1,4 +1,8 @@
-# Darwin for SOLIDWORKS 2025
+# Darwin Layout for SOLIDWORKS 2025
+
+**Start with [Darwin Layout](README.md).** Leave the document open in SOLIDWORKS. Choose a level and click **Apply to SOLIDWORKS and exit**. Reopen the same tool to change levels or restore the original. No palette is required.
+
+## Optional Darwin Sync workflow
 
 **Close the old Darwin window, start Darwin Sync.exe and click Connect.** The preview shows which SOLIDWORKS tabs will change. Finish the active command before applying. Read [the native layout guide](README.md) before using it. Leave the restore JSON files beside the executable.
 

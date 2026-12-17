@@ -25,6 +25,6 @@ These repositories informed the initial brainstorming. The Windows implementatio
 
 Use the metadata in [CITATION.cff](CITATION.cff) and include the exact version or commit when reporting results. GitHub describes the format in [About CITATION files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files).
 
-Suggested citation — Darwin contributors (2026). *Darwin Focus for SOLIDWORKS 2025* (version 0.3.0) [Computer software].
+Suggested citation — Darwin contributors (2026). *Darwin Layout for SOLIDWORKS 2025* (version 0.4.0) [Computer software].
 
 No project license has been selected. This is an independent project with no vendor endorsement.

@@ -73,6 +73,7 @@ sealed class NativeTabs : Tabs {
     }
 }
 sealed class Layout {
+    public int Preset;
     public const string RibbonName="Darwin Focus";
     public int[] ButtonIds;
     public int Type;
@@ -122,7 +123,7 @@ sealed class Layout {
         return new Layout{Type=kind,Selected=selected,Visible=visible,Compact=keep.ToArray(),
             Added=keep.Except(visible).ToArray(),Removed=visible.Except(keep).ToArray()};
     }
-    static string Group(int mode,string name){
+    internal static string Group(int mode,string name){
         if(name=="Measure"||name=="Interference Detection"||name=="Mass Properties"||name=="Hole Alignment")return "Evaluate";
         if(name=="Isometric"||name=="Zoom to Fit"||name=="Normal To")return null;
         if(name=="Sketch"||mode==1)return "Sketch";
@@ -136,7 +137,7 @@ sealed class Layout {
         t.Active=Compact[0];
         foreach(string s in Removed)t.Show(s,false);
         t.Active=Compact[0];
-        if(!new HashSet<string>(t.Names().Where(t.Shown)).SetEquals(Compact))
+        if(t.Active!=Compact[0]||!new HashSet<string>(t.Names().Where(t.Shown)).SetEquals(Compact))
             throw new Exception("SOLIDWORKS did not retain the compact layout.");
     }
     public void Restore(Tabs t){
@@ -149,7 +150,7 @@ sealed class Layout {
         t.Active=Selected;
         foreach(string s in Added.Where(names.Contains))t.Show(s,false);
         t.Active=Selected;
-        if(Visible.Any(s=>!names.Contains(s)||!t.Shown(s))||Added.Any(s=>names.Contains(s)&&t.Shown(s)))
+        if(t.Active!=Selected||Visible.Any(s=>!names.Contains(s)||!t.Shown(s))||Added.Any(s=>names.Contains(s)&&t.Shown(s)))
             throw new Exception("Some tabs could not be restored. Keep the backup and retry with the original add-ins loaded.");
     }
 }
@@ -168,6 +169,12 @@ static class Focus {
             File.Delete(path);return;
         }
         var plan=Layout.Plan(tabs,b,ribbon!=null);
+        Install(tabs,plan,path,ribbon);
+    }
+    public static void Install(Tabs tabs,Layout plan,string path,Ribbon ribbon){
+        if(plan.Type!=tabs.Kind||(ribbon!=null)!=(plan.ButtonIds!=null))throw new Exception("The layout request changed. Try again.");
+        if(tabs.Active!=plan.Selected||!new HashSet<string>(tabs.Names().Where(tabs.Shown)).SetEquals(plan.Visible))
+            throw new Exception("The current tabs changed. Review your preview again.");
         if(plan.Added.Length+plan.Removed.Length==0&&plan.Selected==plan.Compact[0])return;
         string tmp=path+"."+Guid.NewGuid().ToString("N")+".new";
         File.WriteAllText(tmp,Json.Serialize(plan));

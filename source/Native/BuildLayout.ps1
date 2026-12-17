@@ -1,0 +1,17 @@
+$ErrorActionPreference = 'Stop'
+$framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+$sw = Join-Path $env:ProgramFiles 'SOLIDWORKS Corp\SOLIDWORKS'
+$obj = Join-Path $PSScriptRoot 'obj'
+New-Item -Path $obj -ItemType Directory -Force | Out-Null
+& "$framework\csc.exe" /nologo /target:library /platform:x64 /optimize+ /codepage:65001 "/out:$obj\DarwinRibbon.dll" "/link:$sw\SolidWorks.Interop.sldworks.dll" "/link:$sw\SolidWorks.Interop.swcommands.dll" "/link:$sw\SolidWorks.Interop.swconst.dll" "/link:$sw\SolidWorks.Interop.swpublished.dll" "$PSScriptRoot\..\Catalog.cs" "$PSScriptRoot\RibbonAddin.cs"
+if ($LASTEXITCODE) {throw 'Add-in build failed'}
+$options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
+    "/out:$PSScriptRoot\..\..\Darwin Layout.exe",'/define:PALETTE','/r:System.Web.Extensions.dll',
+    "/r:$framework\WPF\WindowsBase.dll","/r:$framework\WPF\PresentationFramework.dll",
+    "/r:$framework\WPF\PresentationCore.dll",'/r:System.Xaml.dll',
+    "/link:$sw\SolidWorks.Interop.sldworks.dll","/link:$sw\SolidWorks.Interop.swcommands.dll",
+    "/link:$sw\SolidWorks.Interop.swconst.dll")
+$options += "/resource:$obj\DarwinRibbon.dll,DarwinRibbon.dll"
+$files = '..\Design.cs','..\Catalog.cs','..\Learning.cs','..\SolidWorksLink.cs','Focus.cs','Checks.cs','Setup.cs','SetupChecks.cs','Levels.cs','ButtonSetup.cs' | ForEach-Object {Join-Path $PSScriptRoot $_}
+& "$framework\csc.exe" @options @files
+if ($LASTEXITCODE) {throw 'Layout build failed'}
