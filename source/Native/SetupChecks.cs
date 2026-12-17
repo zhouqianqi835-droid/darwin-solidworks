@@ -9,9 +9,11 @@ using System.Collections.Generic;
 
 static class SetupChecks {
     internal static Simulated Part(){
-        var tabs=new[]{"Basic Modeling Tools","Features","Sketch","Sketch Ink","Surfaces","Evaluate","SOLIDWORKS CAM",
-            "SOLIDWORKS CAM TBM","Simulation","Analysis Preparation"};
-        return new Simulated{Kind=1,List=tabs,Active="Features",Visible=new HashSet<string>(tabs.Where(s=>s!="Sketch Ink"&&s!="Surfaces"))};
+        var tabs=new[]{"Basic Modeling Tools","Features","Sketch","Evaluate","SOLIDWORKS CAM",
+            "SOLIDWORKS CAM TBM","Simulation","Analysis Preparation","Sketch Ink","Surfaces","Sheet Metal",
+            "Structure System","Weldments","Mold Tools","Mesh Modeling","Data Migration","Direct Editing",
+            "Markup","MBD Dimensions","Render Tools","Lifecycle and Collaboration","SOLIDWORKS Add-Ins","MBD","Command Predictor (Beta)"};
+        return new Simulated{Kind=1,List=tabs,Active="Features",Visible=new HashSet<string>(tabs.Take(8))};
     }
     internal static Book History(){
         var b=new Book();
@@ -29,24 +31,49 @@ static class SetupChecks {
         var b=History();var t=Part();var before=t.Visible.ToArray();
         var r=new TestRibbon{View=t};
         var source=new Levels(t,b,null);
-        Assert(source.Pick==0&&new Levels(t,new Book(),null).Pick==1,"recommendation");
-        Assert(source.Items(0,false).Single()=="Basic Modeling Tools","minimal tab");
-        foreach(int n in new[]{0,2,1}){
-            Do(t,b,n,file);Assert(t.Visible.Count==Levels.TabLimits[n],"tab level");
+        Assert(source.Pick(true)==3&&new Levels(t,new Book(),null).Pick(true)==1,"recommendation");
+        Assert(source.Keep(1,true).Single().Name=="Sketch"&&source.Buttons[0].Uses==5,"top command");
+        Assert(source.Keep(1,false).Single().Name=="Sketch","top tab");
+        Assert(Library.All.Count==3513&&Library.All.Values.Any(x=>x.Mask==0),"reference count "+Library.All.Count);
+        var extra=source.Buttons.Last();
+        var native=new Dictionary<int,int>{{extra.Id,100}};
+        Assert(new Levels(t,b,null,native).Keep(1,true).Single().Id==extra.Id,"new command lost");
+        var store=file+".counts";
+        Counts.MergeInto(1,native,store);
+        Assert(native.Count==0,"pending opens not cleared");
+        native[extra.Id]=2;
+        Counts.MergeInto(1,native,store);
+        Assert(Counts.ReadFrom(1,store)[extra.Id]==102,"persisted counts lost");
+        File.Delete(store);
+        var tied=History();
+        tied.Profiles[0].Stats[5].SharedSeen=tied.Profiles[0].Stats[5].SharedPicked=50;
+        var ranking=new Levels(t,tied,null);
+        Assert(ranking.Buttons[0].Name=="Sketch"&&ranking.Buttons[1].Name=="Measure","shared tie");
+        foreach(int k in new[]{1,2,3}){
+            var view=Part();view.Kind=k;var levels=new Levels(view,b,null);
+            Assert(levels.Buttons.Length>200,"missing commands");
+            for(int n=1;n<=levels.Buttons.Length;n++){
+                var plan=levels.Plan(n,true);
+                Assert(plan.ButtonIds.SequenceEqual(levels.Buttons.Take(n).Select(x=>x.Id)),"skip at "+n);
+                Assert(plan.Compact.Length==(n+19)/20,"page count");
+            }
+        }
+        for(int n=1;n<=source.Groups.Length;n++){
+            Do(t,b,n,file);Assert(t.Visible.Count==n,"tab level");
             Assert(Levels.Read(file).Visible.SequenceEqual(before),"lost baseline");
         }
-        foreach(int n in new[]{1,0,2}){
-            Do(t,b,n,file,r);Assert(r.Result.Length==Levels.ToolLimits[n],"button count");
+        foreach(int n in new[]{1,13,20,21,source.Buttons.Length,2}){
+            Do(t,b,n,file,r);Assert(r.Result.Length==n,"button count");
             Assert(Levels.Read(file).Visible.SequenceEqual(before),"lost original");
         }
         Do(t,b,-1,file,r);
         Assert(t.Visible.SetEquals(before)&&t.Active=="Features"&&!File.Exists(file),"restore after repeated changes");
-        Do(t,b,0,file);t.Fail="Simulation";
+        Do(t,b,1,file);t.Fail="Simulation";
         try{Do(t,b,2,file);throw new Exception("write failure ignored");}catch(IOException){}
         Assert(File.Exists(file),"incomplete restore lost backup");
         Do(t,b,-1,file);Assert(t.Visible.SetEquals(before),"recovery");
-        t.Fail="Sketch";
-        try{Do(t,b,0,file);throw new Exception("hide failure ignored");}catch(IOException){}
+        t.Fail="Evaluate";
+        try{Do(t,b,1,file);throw new Exception("hide failure ignored");}catch(IOException){}
         Assert(!File.Exists(file)&&t.Visible.SetEquals(before),"apply rollback");
         var old=source.Signature(source.Plan(2,false));t.Active="Sketch";
         try{Levels.Commit(t,b,file,2,false,null,old);throw new Exception("stale accepted");}
@@ -54,12 +81,12 @@ static class SetupChecks {
         Assert(!File.Exists(file),"stale write");
         t.Active="Features";
         b.Profiles[0].Stats[5].Pin=true;
-        Assert(new Levels(t,b,null).Items(0,false).Contains("Evaluate"),"pin ignored");
+        Assert(new Levels(t,b,null).Keep(1,false).Any(x=>x.Name=="Evaluate"),"pin ignored");
         foreach(int k in new[]{2,3}){
             var names=k==2?new[]{"Basic Assembly Tools","Assembly","Sketch","Evaluate","CAM"}:
                 new[]{"Basic Drawing Tools","View Layout","Annotation","Sketch","CAM"};
             var u=new Simulated{Kind=k,List=names,Visible=new HashSet<string>(names),Active=names[1]};
-            foreach(int n in new[]{0,1,2})Do(u,b,n,file);
+            foreach(int n in new[]{1,2,3})Do(u,b,n,file);
             Do(u,b,-1,file);Assert(u.Visible.SetEquals(names)&&u.Active==names[1],"wrong context");
         }
     }
@@ -71,7 +98,8 @@ static class SetupChecks {
             Sequences(path);
             var result=Checks.Run();
             Darwin.Exercise(dir);
-            File.WriteAllText(report,result+Environment.NewLine+"PASS: three levels per document type, eight-tab baseline, reopening, changing levels, 4/8/12 buttons, failed restore retry, pinned tool, stale preview, WPF previews");
+            File.WriteAllText(report,result+Environment.NewLine+"PASS: all counts, frequency, pins, multiple pages, rollback, stale previews, restore, WPF search and slider. IDs "+Library.All.Count+
+                ", eligible union "+Library.All.Values.Count(x=>x.Mask!=0)+", part / assembly / drawing "+String.Join(" / ",Enumerable.Range(1,3).Select(k=>Library.All.Values.Count(x=>x.Fits(k)))));
             return 0;
         }catch(Exception e){File.WriteAllText(report,e.ToString());return 1;}
     }
@@ -86,12 +114,24 @@ public partial class Darwin {
         d.offline=false;d.Draw();d.EditorImage(dir,"layout-minimal");
         var label=d.apply.Content.ToString();
         if(!d.apply.IsEnabled||!label.EndsWith("exit"))throw new Exception("Apply unavailable");
-        d.choices[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if(d.selected!=1)throw new Exception("Selector failed");
-        d.EditorImage(dir,"layout-balanced");
-        d.canMatch=d.match=true;d.selected=0;d.Draw();d.EditorImage(dir,"layout-buttons");
-        d.selected=2;d.Draw();d.EditorImage(dir,"layout-detailed");
-        var l=d.current.Plan(0,false);l.Apply(t);
+        d.range.Value=1;d.range.Value=2.4;
+        if(d.selected!=2||d.range.IsSnapToTickEnabled)throw new Exception("Continuous slider failed");
+        d.canMatch=d.match=true;d.selected=-1;d.Draw();d.EditorImage(dir,"layout-buttons");
+        d.range.Value=d.range.Maximum;
+        if(d.selected!=d.current.Buttons.Length||!d.percentage.Text.Contains("100"))throw new Exception("Max");
+        d.EditorImage(dir,"layout-detailed");
+        d.range.Value=d.range.Maximum*0.5;
+        if(d.selected!=d.current.Buttons.Length/2)throw new Exception("Half selection");
+        d.EditorImage(dir,"layout-half");
+        var track=d.range.Template.FindName("PART_Track",d.range) as System.Windows.Controls.Primitives.Track;
+        if(track==null||track.Value!=d.range.Value||track.ActualWidth<100)throw new Exception("Slider track");
+        d.range.Value=1;
+        if(d.kept.Single().Name!="Sketch")throw new Exception("Min");
+        d.reference.IsChecked=true;d.ShowList();
+        if(d.results.Items.Count!=3513)throw new Exception("Reference missing IDs");
+        d.query.Text="swCommands_Measure";
+        if(d.results.Items.Count==0||d.results.Items.Count>50)throw new Exception("Search failed");
+        var l=d.current.Plan(1,false);l.Apply(t);
         d.current=new Levels(t,d.history,l);d.canMatch=d.match=false;d.selected=-1;d.Draw();
         if(d.apply.IsEnabled)throw new Exception("Already-applied level is enabled");
         d.EditorImage(dir,"layout-applied");
@@ -99,7 +139,7 @@ public partial class Darwin {
     }
     void EditorImage(string dir,string name){
         var root=(FrameworkElement)Content;
-        int w=488,h=633;root.Width=w;root.Height=h;
+        int w=540,h=738;root.Width=w;root.Height=h;
         root.Measure(new Size(w,h));root.Arrange(new Rect(0,0,w,h));root.UpdateLayout();
         var image=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
         var v=new DrawingVisual();

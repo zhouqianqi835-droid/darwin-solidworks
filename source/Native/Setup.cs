@@ -18,7 +18,15 @@ public partial class Darwin : Window {
     bool match,canMatch,offline,restore,applying;
     string expected;
     Button apply;
-    Button[] choices=new Button[3];
+    Slider range;
+    TextBlock percentage,summary,coverage,details;
+    TextBox query;
+    ListBox results;
+    CheckBox reference;
+    NativeRibbon addin;
+    NativeCounter localCounter;
+    bool learning;
+    string notice="";
     string Recovery(int kind){return Path.Combine(Home,"restore-tabs-"+kind+".json");}
     [STAThread] public static int Main(string[] args){
         if(args.Length==1&&args[0]=="--register-buttons")return ButtonSetup.Register(false);
@@ -33,38 +41,50 @@ public partial class Darwin : Window {
         var d=new Darwin(true);
         try{
             d.ReadSession();
-            var report=d.current.Now.Length+" active tabs. "+(d.match?"Ribbon":"Tab")+" levels. ";
-            for(int i=0;i<3;i++)report+=Levels.Labels[i]+" = "+String.Join(", ",d.current.Items(i,d.match))+". ";
-            File.WriteAllText(path,report+"Suggested "+Levels.Labels[d.current.Pick]);
+            var c=d.current;
+            File.WriteAllText(path,String.Join(Environment.NewLine,new[]{
+                c.Now.Length+" visible of "+c.Groups.Length+" tabs, add-in "+d.canMatch,
+                Library.All.Count+" ID records, "+c.Buttons.Length+" button candidates",
+                "Tabs: "+String.Join(", ",c.Groups.Select(x=>x.Name+" ("+x.Uses+")")),
+                "Top commands: "+String.Join(", ",c.Buttons.Take(8).Select(x=>x.Name+" ("+x.Uses+")")),
+                "Suggested count: "+c.Pick(true)
+            }));
             return 0;
         }catch(Exception ex){File.WriteAllText(path,ex.Message);return 1;}
         finally{d.link.Disconnect();}
     }
     public Darwin(bool test){
         Title="Darwin Layout   /   SOLIDWORKS 2025";
-        Width=504;MinWidth=460;MaxWidth=660;
-        Height=Math.Min(675,SystemParameters.WorkArea.Height-20);MinHeight=460;
+        Width=556;MinWidth=496;MaxWidth=660;
+        Height=Math.Min(780,SystemParameters.WorkArea.Height-20);MinHeight=460;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Background=B(bg);Foreground=B(ink);FontFamily=new FontFamily("Segoe UI");UseLayoutRounding=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         panel.Margin=M(22,20,22,18);
         Content=new ScrollViewer{Content=panel,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        Closed+=(s,e)=>link.Disconnect();
+        Closed+=(s,e)=>{StopLocal();link.Disconnect();};
         if(!test)Loaded+=(s,e)=>Refresh();
     }
+    void StopLocal(){
+        if(localCounter!=null)localCounter.Stop();
+        localCounter=null;
+    }
     void ReadSession(){
+        StopLocal();
         link.Disconnect();
         link.Connect(false);
         string path=Path.Combine(Home,"usage.json");
         try{history=File.Exists(path)?Book.Read(path):new Book();}
-        catch{history=new Book();}
+        catch{history=new Book();notice="Could not read usage.json. Showing fallback order.";}
         var tabs=link.Tabs();tabs.RequireIdle();
-        current=new Levels(tabs,history,Levels.Read(Recovery(tabs.Kind)));
-        canMatch=match=link.RibbonLink()!=null;
+        current=new Levels(tabs,history,Levels.Read(Recovery(tabs.Kind)),Counts.Read(tabs.Kind));
+        addin=link.RibbonLink() as NativeRibbon;
+        canMatch=addin!=null;learning=canMatch&&addin.IsLearning();
+        match=current.Saved==null?canMatch:current.Saved.ButtonIds!=null;
     }
     void Refresh(string error=""){
-        expected=null;offline=false;restore=false;selected=-1;
+        notice="";addin=null;expected=null;offline=false;restore=false;selected=-1;
         try{ReadSession();}
         catch(Exception ex){
             current=null;
@@ -81,7 +101,7 @@ public partial class Darwin : Window {
     void Header(){
         Add(Row(Across(Icon("logo",green,30),Stack(Txt("Darwin Layout",21,ink,true),Cap("SOLIDWORKS   /   2025"))),
             Across(StateTag(current==null?"OFFLINE":offline?"SIMULATION":Catalog.Modes[current.Mode].ToUpper(),current==null?muted:green),
-            Btn("Refresh",()=>Refresh(),card,muted,30))),Spacer(22));
+            Btn("Refresh",()=>Refresh(),card,muted,30))),Spacer(14));
     }
     void Draw(string error=""){
         panel.Children.Clear();Header();
@@ -94,78 +114,184 @@ public partial class Darwin : Window {
                 Btn("Button setup",SetupInfo,card,blue));
             return;
         }
-        if(selected<0)selected=current.Saved!=null&&current.Saved.Preset>=1&&current.Saved.Preset<=3?
-            current.Saved.Preset-1:current.Pick;
-        Add(Row(Txt("Simplification level",21,ink,true),
-            Btn("Darwin pick",()=>{selected=current.Pick;restore=false;Draw();},soft,green,31)),Spacer(7));
-        for(int i=0;i<3;i++){
-            int index=i;bool chosen=!restore&&selected==index;
-            int n=Items(i).Length;
-            var title=Txt(Levels.Labels[i],14,chosen?bg:ink,true);
-            var note=Txt(Count(n,match?"button":"tab"),12,chosen?bg:muted);
-            title.TextAlignment=note.TextAlignment=TextAlignment.Center;
-            choices[i]=Btn(Stack(title,Spacer(4),note),()=>{restore=false;selected=index;Draw();},chosen?green:card,ink,65);
+
+        status.Text=error.Length==0?notice:error;
+        if(restore){
+            Add(Txt("Restore original tabs",21,ink,true),Spacer(10),
+                Box(Txt(String.Join("   /   ",current.Original),14)),Spacer(14),
+                Txt("Return to "+current.Initial+" and remove the simplified layout.",13,muted),Spacer(15));
+            expected=current.Signature(null);
+            apply=Btn("Restore original and exit",Apply,green,bg,44);
+            Add(apply,Btn("Back",()=>{restore=false;Draw();}),status);return;
         }
-        Add(Cols(3,choices),Spacer(8));
-        var profile=current.Profile;
-        long total=profile.Stats.Sum(e=>(long)e.Uses);
-        long covered=profile.Rank(Levels.ToolLimits[current.Pick]).Sum(j=>(long)profile.Stats[j].Uses);
-        string why=total<10?"Balanced is the default until 10 command opens are recorded.":
-            "Darwin suggests "+Levels.Labels[current.Pick]+". Its top "+profile.Rank(Levels.ToolLimits[current.Pick]).Length+
-            " tools account for "+covered+" of "+total+" saved opens.";
-        Add(Txt(why,13,muted),Spacer(18));
-        var label=Cap(restore?"RESTORE ORIGINAL":match?"NATIVE BUTTONS":"NATIVE TABS",blue);
-        Add(Row(label,canMatch&&!restore?Btn(match?"Use tabs":"Use buttons",()=>{match=!match;Draw();},card,blue,27):
-            Btn(canMatch?"Add-in loaded":"Button setup",SetupInfo,bg,blue,27)),Spacer(6));
-        Layout plan=null;bool valid=true;
-        try{if(!restore)plan=current.Plan(selected,match);}
-        catch(Exception ex){valid=false;error=ex.Message;}
-        string[] names=restore?current.Original:Items(selected);
-        var details=Stack();
-        string summary=Count(current.Now.Length,"tab")+"  →  "+(match&&!restore?"Darwin Focus  /  "+Count(names.Length,"button"):Count(names.Length,"tab"));
-        details.Children.Add(Txt(summary,17,ink,true));details.Children.Add(Spacer(10));
-        if(match&&!restore){
-            var rows=Cols(2);
-            foreach(string name in names){
-                var t=Catalog.Sets[current.Mode].First(k=>k.Name==name);
-                var item=Across(Icon(t.Icon,green,15),Txt(name,12));
-                item.Margin=M(0,4,0,4);rows.Children.Add(item);
-            }
-            details.Children.Add(rows);
-        }else{
-            var strip=new WrapPanel();
-            foreach(string name in names){
-                var chip=Box(Txt(name.Trim(),13,ink,true),line,8,5);
-                chip.Margin=M(0,0,5,5);strip.Children.Add(chip);
-            }
-            details.Children.Add(strip);
+        Add(Cols(2,ModeButton(false,"Whole tabs",current.Groups.Length),ModeButton(true,"Individual buttons",current.Buttons.Length)),Spacer(13));
+        var pool=current.Pool(match);
+        if(selected<0)selected=current.PreviousCount(match);
+        percentage=Txt("",25,green,true);summary=Txt("",15,ink,true);coverage=Txt("",12,muted);
+        range=new Slider{Minimum=current.Minimum(match),Maximum=pool.Length,Value=selected,
+            IsMoveToPointEnabled=true,IsSnapToTickEnabled=false,SmallChange=1,LargeChange=Math.Max(1,pool.Length/20),
+            VerticalAlignment=VerticalAlignment.Center,Margin=M(6,0,6,0),ToolTip="Drag to set the share to keep. Arrow keys change one item."};
+        System.Windows.Automation.AutomationProperties.SetName(range,"Amount to keep");
+        range.Height=29;
+        range.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+            @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Slider'>
+                <Grid Background='Transparent'>
+                  <Border Background='#39494F' Height='5' CornerRadius='2' Margin='7,0'/>
+                  <Track Name='PART_Track' Focusable='False'>
+                    <Track.DecreaseRepeatButton>
+                      <RepeatButton Command='Slider.DecreaseLarge' Focusable='False'>
+                        <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>
+                          <Grid Background='Transparent'><Border Height='5' CornerRadius='2' Background='#BEF574' Margin='6,0,-8,0'/></Grid>
+                        </ControlTemplate></RepeatButton.Template>
+                      </RepeatButton>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                      <Thumb Width='18' Height='22' Cursor='Hand' Focusable='False'>
+                        <Thumb.Template><ControlTemplate TargetType='Thumb'>
+                          <Ellipse Fill='#BEF574' Stroke='#233226' StrokeThickness='2' Height='18'/>
+                        </ControlTemplate></Thumb.Template>
+                      </Thumb>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                      <RepeatButton Command='Slider.IncreaseLarge' Focusable='False'>
+                        <RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>
+                          <Border Background='Transparent'/>
+                        </ControlTemplate></RepeatButton.Template>
+                      </RepeatButton>
+                    </Track.IncreaseRepeatButton>
+                  </Track>
+                </Grid>
+              </ControlTemplate>");
+        var controls=Row(range,Btn("+",()=>range.Value=selected+1,line));
+        var minus=Btn("−",()=>range.Value=selected-1,line);
+        DockPanel.SetDock(minus,Dock.Left);controls.Children.Insert(0,minus);
+        var auto=Btn("Frequent",()=>range.Value=current.Pick(match),soft,green,30);
+        auto.ToolTip="Keep enough to cover 80% of recorded opens, plus pins.";
+        var percentBlock=Across(percentage,Txt("   kept",13,muted));
+        Add(Box(Stack(Row(percentBlock,auto),Spacer(7),controls,Spacer(5),
+            Row(Cap("MOST USED"),Cap("EVERYTHING")),Spacer(10),summary,Spacer(3),coverage),card,14),Spacer(13));
+        query=new TextBox{FontSize=13,Padding=M(8,6,8,6),Background=B(card),Foreground=B(ink),
+            BorderBrush=B(line),CaretBrush=B(green),ToolTip="Filter the preview by name, ID or SOLIDWORKS symbol"};
+        reference=new CheckBox{Content="All "+Library.All.Count.ToString("N0")+" IDs",Foreground=B(blue),
+            Margin=M(12,0,4,0),VerticalAlignment=VerticalAlignment.Center,Visibility=match?Visibility.Visible:Visibility.Collapsed};
+        var searchTitle=Cap("FIND  ",muted);searchTitle.Margin=M(0,0,6,0);
+        var search=Row(query,reference);DockPanel.SetDock(searchTitle,Dock.Left);search.Children.Insert(0,searchTitle);
+        results=new ListBox{Height=202,Background=B(card),Foreground=B(ink),BorderThickness=new Thickness(0),
+            HorizontalContentAlignment=HorizontalAlignment.Stretch,FontSize=13};
+        ScrollViewer.SetHorizontalScrollBarVisibility(results,ScrollBarVisibility.Disabled);
+        VirtualizingStackPanel.SetIsVirtualizing(results,true);
+        results.ItemTemplate=(DataTemplate)System.Windows.Markup.XamlReader.Parse(
+            @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                <Grid Height='26' Margin='6,0'>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width='46'/><ColumnDefinition Width='*'/>
+                    <ColumnDefinition Width='80'/><ColumnDefinition Width='84'/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock VerticalAlignment='Center' Text='{Binding Number}' Foreground='#A6B6BD'/>
+                  <TextBlock Grid.Column='1' VerticalAlignment='Center' Text='{Binding Name}' TextTrimming='CharacterEllipsis' ToolTip='{Binding Hint}'/>
+                  <TextBlock Grid.Column='2' VerticalAlignment='Center' TextAlignment='Right' Text='{Binding Uses}' Foreground='#A6B6BD'/>
+                  <TextBlock Grid.Column='3' VerticalAlignment='Center' TextAlignment='Right' Text='{Binding State}' Foreground='{Binding Color}' FontWeight='SemiBold'/>
+                </Grid>
+              </DataTemplate>");
+        Add(search,Spacer(7),Box(results,card,4),Spacer(10));
+        query.TextChanged+=(s,e)=>ShowList();
+        reference.Click+=(s,e)=>ShowList();
+        details=Txt("",12,muted);
+        Add(details,Spacer(8));
+        if(!offline){
+            var opt=new CheckBox{Content=canMatch?"Save counts locally until SOLIDWORKS closes":"Learn from SOLIDWORKS while Darwin is open • counts saved locally",IsChecked=learning,Foreground=B(blue)};
+            opt.Click+=(s,e)=>{
+                try{
+                    bool enable=opt.IsChecked==true;
+                    if(canMatch){
+                        if(!addin.SetLearning(enable))throw new Exception("Counting unavailable.");
+                        learning=addin.IsLearning();
+                        status.Text=learning?"Counting on. Refresh to load saved counts.":"Counting stopped. Existing counts are kept.";
+                    }else if(enable){
+                        localCounter=link.Counter();
+                        learning=localCounter.SetLearning(true);
+                        status.Text=learning?"Minimize Darwin and work normally. Refresh stops learning and loads your counts.":"Counting unavailable.";
+                    }else{Refresh();return;}
+                }catch(Exception ex){status.Text=ex.Message;}
+                opt.IsChecked=learning;
+            };
+            Add(opt,Spacer(7));
         }
-        Add(Box(details,card,15),Spacer(10));
-        Add(Txt(restore?"Restore the original tab list and selection for this document type.":
-            match?"The add-in checks the buttons before the original tabs are hidden.":
-            "Each tab keeps its standard SOLIDWORKS buttons. To reduce individual buttons, enable the optional add-in.",13,muted),Spacer(15));
-        bool same=valid&&!restore&&current.IsCurrent(plan);
-        expected=valid?current.Signature(plan):null;
-        apply=Btn(offline?"Preview only":same?"Already applied":restore?"Restore original and exit":"Apply to SOLIDWORKS and exit",Apply,green,bg,45);
-        apply.FontSize=14;apply.IsEnabled=!offline&&valid&&!same;if(!apply.IsEnabled)apply.Opacity=.5;
-        Add(apply,Spacer(6));
-        if(current.Saved!=null)Add(Btn(restore?"Back to levels":"Restore original layout…",()=>{restore=!restore;Draw();},card,blue,32));
-        else Add(Txt("Reopen Darwin Layout to change levels or restore your tabs.",12,muted));
-        status.Text=error;Add(Spacer(7),status);
+        apply=Btn("",()=>{if(match&&!canMatch)SetupInfo();else Apply();},green,bg,42);apply.FontSize=14;
+        Add(apply);
+        if(current.Saved!=null)Add(Btn("Restore original layout…",()=>{restore=true;Draw();},card,blue,30));
+        else Add(Txt("Reopen Darwin Layout to adjust or restore the original tabs.",12,muted));
+        Add(Spacer(4),status);
+        range.ValueChanged+=(s,e)=>UpdatePreview();
+        UpdatePreview();
     }
-    string[] Items(int level){
-        try{return current.Items(level,match);}catch(InvalidOperationException){return new string[0];}
+    Button ModeButton(bool buttons,string title,int n){
+        return Btn(title+"   ·   "+n,()=>{if(buttons==match)return;match=buttons;selected=-1;Draw();},
+            match==buttons?soft:card,match==buttons?green:muted,37);
+    }
+    sealed class PreviewRow {
+        public string Number{get;set;} public string Name{get;set;} public string State{get;set;}
+        public string Color{get;set;} public string Uses{get;set;} public string Hint{get;set;}
+    }
+    HashSet<RankedItem> kept;
+    void ShowList(){
+        string filter=query.Text.Trim();
+        bool all=reference.IsChecked==true;
+        var rows=new List<PreviewRow>();
+        int i=0;
+        foreach(var x in current.Pool(match)){
+            i++;
+            string hint=match?x.Name+"  /  "+Library.All[x.Id].Symbol+"  #"+x.Id:x.Name;
+            if(hint.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
+            bool on=kept.Contains(x);
+            rows.Add(new PreviewRow{Number=all?x.Id.ToString():i.ToString("D2"),Name=x.Name,Hint=hint,
+                State=x.Pin?"Pinned":on?"Keep":match?"Omit":"Hide",Color=on?green:muted,
+                Uses=x.Uses==0?"—":x.Uses+(x.Uses==1?" open":" opens")});
+        }
+        if(all)foreach(var x in Library.All.Values.Where(v=>!v.Fits(current.Kind)).OrderBy(v=>v.Id)){
+            string hint=x.Name+"  /  "+x.Symbol+"  #"+x.Id;
+            if(hint.IndexOf(filter,StringComparison.OrdinalIgnoreCase)<0)continue;
+            rows.Add(new PreviewRow{Number=x.Id.ToString(),Name=x.Name,Hint=hint,State="Index only",Color=muted});
+        }
+        if(rows.Count==0)rows.Add(new PreviewRow{Name="No matches",Color=muted});
+        results.ItemsSource=rows;
+    }
+    void UpdatePreview(){
+        var pool=current.Pool(match);
+        percentage.Text=(range.Value/pool.Length).ToString("0.##%");
+        int count=(int)Math.Round(range.Value,MidpointRounding.AwayFromZero);
+        if(selected==count&&kept!=null&&results.ItemsSource!=null)return;
+        selected=count;kept=new HashSet<RankedItem>(current.Keep(count,match));
+        long total=pool.Sum(x=>x.Uses),used=kept.Sum(x=>x.Uses);
+        summary.Text=count+" of "+pool.Length+(match?" buttons   /   "+Count(Library.Pages(count).Length,"Darwin Focus tab"):" tabs   /   "+current.Now.Length+" currently visible");
+        int pins=kept.Count(x=>x.Pin);
+        coverage.Text=(total==0?"No recorded opens yet. Using the default order.":used+" of "+total+" recorded opens covered ("+((double)used/total).ToString("0%")+")")+
+            (pins>0?"   ·   "+Count(pins,"pin"):"");
+        ShowList();
+        details.Text=match?(canMatch?"Experimental. SOLIDWORKS must accept every button before Darwin hides your original tabs.":
+            "Preview only until the Darwin Focus add-in is enabled. Some buttons depend on the document or installed add-ins."):
+            "Whole tabs keep all their standard buttons. Increasing this setting can reveal previously hidden tabs.";
+        expected=null;bool same=false;
+        try{
+            var plan=current.Plan(count,match);
+            same=current.IsCurrent(plan);expected=current.Signature(plan);
+        }catch(Exception ex){status.Text=ex.Message;}
+        apply.Content=offline?"Preview only":match&&!canMatch?"Button setup…":same?"Already applied":"Apply to SOLIDWORKS and exit";
+        apply.IsEnabled=!offline&&expected!=null&&!same;apply.Opacity=apply.IsEnabled?1:.5;
     }
     void SetupInfo(){ButtonSetup.Offer(this);}
     void Apply(){
         if(offline||applying||expected==null)return;
+        if(!restore&&localCounter!=null&&localCounter.IsLearning()){
+            Refresh("Counting stopped. Review the updated preview before applying.");return;
+        }
         applying=true;apply.IsEnabled=false;
         try{
             var actual=link.Tabs();actual.RequireIdle();
             if(actual.Kind!=current.Kind)throw new Exception("The active document type changed. Review the new preview.");
             var bridge=link.RibbonLink();
-            Levels.Commit(actual,history,Recovery(actual.Kind),restore?-1:selected,match,bridge,expected);
-            link.Disconnect();Close();
+            Levels.Commit(actual,history,Recovery(actual.Kind),restore?-1:selected,match,bridge,expected,current.Opens);
+            StopLocal();link.Disconnect();Close();
         }catch(Exception ex){Refresh(ex.Message);}
         finally{applying=false;}
     }

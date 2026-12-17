@@ -24,12 +24,14 @@ class TestRibbon : Ribbon {
     public void Create(int kind,int[] ids){
         if(Reject)throw new InvalidOperationException("Button readback failed");
         Result=ids.ToArray();
-        View.List=View.List.Concat(new[]{Layout.RibbonName}).ToArray();
+        var names=Library.Pages(ids.Length);
+        View.List=View.List.Concat(names).ToArray();
+        View.Visible.UnionWith(names);
         View.Visible.Add(Layout.RibbonName);View.Active=Layout.RibbonName;
     }
     public void Remove(int kind){
         if(View.Visible.Contains(Layout.RibbonName)||View.Active==Layout.RibbonName)throw new Exception("Tab still active");
-        View.List=View.List.Where(s=>s!=Layout.RibbonName).ToArray();
+        View.List=View.List.Except(Library.Pages(Result.Length)).ToArray();
     }
 }
 static class Checks {

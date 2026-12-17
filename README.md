@@ -1,42 +1,37 @@
 # Darwin Layout for SOLIDWORKS 2025
 
-**Open Darwin Layout.exe.** This is the main setup tool. It previews a simplification level, applies that level to SOLIDWORKS and exits. Your work stays in SOLIDWORKS. You can close any older Darwin palette.
+**Open Darwin Layout.exe** with a part, assembly or drawing open. Finish any current command or sketch and click **Refresh**. Set how much to keep, review the list, and select **Apply to SOLIDWORKS and exit**. You can work directly in SOLIDWORKS. To undo, reopen Darwin with the same document type and choose **Restore original layout**.
 
-## Set the level
+## Set the percentage
 
-1. Leave a part, drawing or assembly open. Finish the current command or sketch.
-2. Open **Darwin Layout.exe**. It reads the open document type automatically. If you see a waiting message, return to the open document, finish the command and click **Refresh** in Darwin.
-3. Choose **Minimal**, **Balanced** or **Detailed**, or click **Darwin pick**. Read the preview. **Native tabs** lists the tabs that will remain. **Native buttons** lists the commands in the custom Darwin Focus tab.
-4. Click **Apply to SOLIDWORKS and exit**. Check the resulting tabs in SOLIDWORKS against the preview. No Darwin desktop process needs to stay open.
-5. To change levels or undo, reopen **Darwin Layout.exe** with the same document type. Choose another level directly or select **Restore original layout** and **Restore original and exit**.
+- **Whole tabs** uses the actual CommandManager tab list, including hidden tabs. Each tab keeps its stock buttons. In the checked part session, 8 of 24 tabs were visible. At 50%, Darwin would keep 12. At 100%, it would reveal all 24. Use Restore to return to the original eight.
+- **Individual buttons** previews actual command IDs in frequency order. Applying this mode requires the optional Darwin Focus add-in included in the program. It requests new native tabs of up to 20 buttons each. Darwin checks the returned IDs and order before hiding the stock tabs. SOLIDWORKS may decline individual commands or a whole layout.
+- Drag left for the most-used item and right for everything in the current mode. Pins are always retained and can raise the minimum. The slider moves continuously. The list rounds to whole items. Arrow keys and **− / +** change the count by one. The percentage describes how much to keep.
+- **Find** filters the preview without changing the selection. **All 3,513 IDs** includes reference entries. Items labeled **Index only** are outside the current button pool.
 
-| Level | Standard installation | With the experimental add-in |
-| --- | --- | --- |
-| Minimal | 1 tab | 4 buttons |
-| Balanced | 2 tabs | 8 buttons |
-| Detailed | 4 tabs | 12 buttons |
+[Simulated example with 50% of part buttons](Darwin-layout.png)
 
-Numbers are targets. Pins can increase the count, and available tabs can limit it. Without the add-in, Darwin changes which tabs are visible. SOLIDWORKS determines the individual buttons within its built-in tabs. With the add-in, Darwin requests a separate native tab with the ranked tools. The app checks the returned button IDs and order before hiding other tabs. To use whole tabs with the add-in loaded, click **Use tabs**.
+## Where the options come from
 
-[View a simulated button-level preview](Darwin-layout.png)
+The local SOLIDWORKS 2025 SP5 command enum contains 3,513 names, including internal actions and macro slots. Darwin matches names against the installed API help and uses toolbar references, document-type hints and the legacy command list. There are 768 distinct candidates overall. Commands can belong to multiple document types.
 
-## How the recommendation works
+| Document | Button candidates | At 50% |
+| --- | ---: | ---: |
+| Part | 608 | 304 |
+| Assembly | 541 | 271 |
+| Drawing | 453 | 227 |
 
-**The preset sizes are design choices.** The part catalog has 19 supported commands. Darwin considers all 19 when ranking them. A 4-button layout takes the first four, an 8-button layout takes the first eight and a 12-button layout takes the first twelve. Pinned commands come first and can expand a preset. Detailed is a reduced layout. Restore brings back the original SOLIDWORKS tabs.
+These are estimates of toolbar eligibility. Some commands require a specific selection, editing mode, license or add-in. Third-party commands outside the enum may be missing. The host decides which button lists it accepts. [Library.cs](source/Native/Library.cs) loads the names. The optional [index generator](source/Native/index.cjs) uses the installed enum for numeric IDs because the help text contains some stale numbers. To regenerate [Index.cs](source/Native/Index.cs), extract the swCommands_e HTML page from the installed English 2025 SP5 api/swcommands.chm and run `source\Native\Reindex.ps1 -HelpPage <path-to-html>` with Node.js installed.
 
-Darwin reads saved counts from the optional [Darwin Sync palette](Start%20here.md). An open can be a test or a command canceled later. Finishing an operation and creating a valid feature are not measured. The catalog and ranking code are in [Catalog.cs](source/Catalog.cs), [Learning.cs](source/Learning.cs) and [Levels.cs](source/Native/Levels.cs).
+## Teach Darwin your workflow
 
-| Input | Effect on the ranking |
-| --- | --- |
-| Pins | Keep these tools first. |
-| Palette choices and exposures | Reward choosing a tool when it was available and fully visible. A hidden tool accumulates no missed opportunities. |
-| Other supported opens observed by Darwin Sync | Add evidence that the command is useful without assuming that other commands were visible. |
-| Starting order | Favors earlier catalog entries when history is sparse. |
-| Optional imported CSV | Adds a limited contribution from shared choices and exposures. There is no automatic community feed. The example CSV is synthetic. |
+1. Leave the full layout visible initially. Select **Learn from SOLIDWORKS while Darwin is open**, minimize Darwin and work normally. Finish your active command, then click **Refresh**. This stops the temporary listener and loads the saved counts. No installation is required.
+2. With the add-in loaded, **Save counts locally until SOLIDWORKS closes** instead starts a listener in SOLIDWORKS. It works after Darwin exits. Refresh to load the latest counts. Uncheck it to stop earlier. Both options start off. Close the optional Sync palette while learning to avoid counting the same opens twice.
+3. Click **Frequent** for the smallest selection covering at least 80% of recorded opens, including required pins and the first-ranked item. Adjust it as desired. With no counts, Darwin uses a stable default order. Frequent then starts at one button or the original tab count, subject to pins.
 
-Darwin suggests Balanced below ten recorded opens in the current context. From ten onward it suggests the smallest ranked preset covering at least 80% of recorded opens. If none qualifies it suggests Detailed. These are heuristics. For example, if the top four account for 14 of 20 opens and the top eight account for 18, Balanced wins. This measures past use and cannot predict a new task.
+[Levels.cs](source/Native/Levels.cs) ranks by recorded open count. The optional listener records eligible built-in command opens, including those from outside Darwin, in `%LOCALAPPDATA%\Darwin Focus\opens-2025-<type>.txt`. These files contain only IDs and aggregate counts. Stopping the listener retains existing counts. An open may be canceled later. It is evidence of use, not a completed feature.
 
-Tab mode uses a separate rule. It starts with the Basic tab for the current document type and falls back to Features, Assembly or View Layout. Extra groups are ranked by local use and shared evidence, preserving pins where possible. A four-command recommendation does not imply that the Basic tab contains precisely those four commands. Layout mode does not log usage or monitor SOLIDWORKS after it exits. You can select any level without recording anything.
+Darwin also reads previous [Sync palette](Start%20here.md) opens and pins from `usage.json`. Part and assembly previews include legacy sketch history. Tab ranking uses the sum of opens mapped to each English tab, then the most-used command within that tab. Unmapped opens are excluded from tab coverage. Pins, optional imported shared evidence and stable ordering break ties. There is no global popularity feed. The example CSV and preview use synthetic data. Hidden commands receive no negative votes, though their reduced visibility can still affect frequency. Learn with the original tabs occasionally to sample a wider workflow.
 
 ## Optional one-time button setup
 
@@ -44,10 +39,10 @@ The add-in is experimental. Choosing a level never installs it.
 
 1. Restore any saved layouts first. Save your work and close SOLIDWORKS.
 2. Open **Darwin Layout.exe** and click **Button setup**. Review the installation prompt. Installation needs Windows administrator approval and registers a machine-wide COM add-in in Program Files. Automatic startup stays off.
-3. Open SOLIDWORKS and enable **Tools → Add-Ins → Darwin Focus**. Open a document and click **Refresh** in Darwin. Confirm that the preview reads **Native buttons**.
-4. Apply a level. Darwin exits. The native tab is managed by SOLIDWORKS and the loaded add-in. Restore the original tabs before unloading the add-in or closing SOLIDWORKS. The add-in may require enabling again after a restart.
+3. Open SOLIDWORKS and enable **Tools → Add-Ins → Darwin Focus**. Open a document and click **Refresh** in Darwin. Choose **Individual buttons** and confirm that **Apply to SOLIDWORKS and exit** appears.
+4. Apply a level. Darwin exits. The native layout is managed by SOLIDWORKS and the loaded add-in. Restore the original tabs before unloading the add-in or closing SOLIDWORKS. The add-in may require enabling again after a restart.
 
-If the host rejects the requested button list, use **Use tabs** instead. For unregistration, restore each original layout, close SOLIDWORKS, then open **Button setup** from the same build and follow its removal prompts. The inactive DLL remains on disk.
+If the host rejects the requested button list, try a smaller selection or use **Whole tabs**. For unregistration, restore each original layout, close SOLIDWORKS, then open **Button setup** from the same build and follow its removal prompts. The inactive DLL remains on disk.
 
 ## Restore and recovery
 
@@ -72,7 +67,7 @@ The build embeds the optional add-in. Git excludes compiled programs, vendor ass
 Get-Content "$env:TEMP\darwin-preview.txt"
 ```
 
-Simulations cover changing levels between launches, rollback, stale previews, command counts, pinning and restoring the original layout. The host tab list and computed levels were checked read-only. Live button creation, live restoration and add-in registration were not tested.
+Simulations cover every button count, persisted counts, search, pins, switching layouts, rollback, stale previews and restore. The host tab list and preview were checked read-only. Live changes, event collection and add-in registration remain untested.
 
 The older **Darwin Sync** palette and **Darwin Focus** tab switcher are optional. Build them with `source\Build.ps1` and `source\Native\Build.ps1` respectively.
 

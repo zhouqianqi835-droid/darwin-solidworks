@@ -1,6 +1,6 @@
 # Darwin Layout for SOLIDWORKS 2025
 
-**Start with [Darwin Layout](README.md).** Leave the document open in SOLIDWORKS. Choose a level and click **Apply to SOLIDWORKS and exit**. Reopen the same tool to change levels or restore the original. No palette is required.
+**Start with [Darwin Layout](README.md).** Leave the document open in SOLIDWORKS. Choose Whole tabs or Individual buttons, adjust the percentage and click **Apply to SOLIDWORKS and exit**. Reopen the same tool to change levels or restore the original. No palette is required.
 
 ## Optional Darwin Sync workflow
 
@@ -32,7 +32,7 @@ Clicking a tool in live mode requests the actual SOLIDWORKS command. Use the nor
 
 - **Shown** is an opportunity to choose a fully visible button in the current Darwin list, including a visible Discover button. In live mode Darwin checks availability before the launch. Time spent on screen, scrolling, hovering and skipping are not votes. This is a visibility estimate, not eye tracking.
 - **Chosen** counts eligible palette choices. Observed native opens and opens without a confirmed exposure add positive evidence only. Darwin makes no assumptions about which native buttons were visible.
-- Each command starts with a small preference based on catalog order. For zero-based position `i`, the ranking score is `(chosen + 4 × (0.22 − 0.008 × i)) / (shown + 4) + 0.26 × opens / (opens + 6) + 0.18 × sharedChosen / (sharedShown + 12)`. It is a ranking value, not a probability. Pins come first. The target is 4 to 12 commands, expanding if more are pinned.
+- Each command starts with a small preference based on catalog order. For zero-based position `i`, the ranking score is `(chosen + 4 × (0.22 − 0.008 × i)) / (shown + 4) + 0.26 × opens / (opens + 6) + 0.18 × sharedChosen / (sharedShown + 12)`. It is a ranking value, not a probability. Pins come first. The optional Sync palette ranges from one command to the size of its small context list. Use Darwin Layout for the full 2025 slider.
 - **Discover** prioritizes the least-rotated tools outside Focus. Ties consider the guide for the current context, repeated command opens and shared counts. Next, trying the suggestion, and re-ranking with the suggestion in view advance the rotation. The written hints are curated. Repeated opens cannot establish intent, geometry or successful feature creation.
 
 ## Data and privacy

@@ -73,7 +73,7 @@ sealed class NativeTabs : Tabs {
     }
 }
 sealed class Layout {
-    public int Preset;
+
     public const string RibbonName="Darwin Focus";
     public int[] ButtonIds;
     public int Type;

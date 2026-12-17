@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using SolidWorks.Interop.sldworks;
 using SolidWorks.Interop.swpublished;
@@ -11,6 +12,8 @@ public interface IDarwinTab {
     [DispId(1)] string BuildTab(int kind,string ids);
     [DispId(2)] bool RemoveTab(int kind);
     [DispId(3)] string Version();
+    [DispId(4)] bool SetLearning(bool enable);
+    [DispId(5)] bool IsLearning();
 }
 
 [ComVisible(true),Guid("044C1797-23C4-4257-8F69-1CDFAEA43304"),ProgId("Darwin.SwRibbon"),
@@ -18,7 +21,10 @@ public interface IDarwinTab {
 public sealed class RibbonAddin : ISwAddin,IDarwinTab {
     ISldWorks app;
     ICommandManager manager;
-    readonly CommandTab[] owned=new CommandTab[4];
+    readonly List<CommandTab>[] owned={null,new List<CommandTab>(),new List<CommandTab>(),new List<CommandTab>()};
+    NativeCounter counter;
+    public bool IsLearning(){return counter!=null&&counter.IsLearning();}
+    public bool SetLearning(bool enable){return counter!=null&&counter.SetLearning(enable);}
     const string Title="Darwin Focus";
     const string Key=@"SOFTWARE\SOLIDWORKS\Addins\{044C1797-23C4-4257-8F69-1CDFAEA43304}";
     [ComRegisterFunction] public static void Register(Type type){
@@ -37,25 +43,31 @@ public sealed class RibbonAddin : ISwAddin,IDarwinTab {
             if(app.RevisionNumber().Split('.')[0]!="33")return false;
             if(!app.SetAddinCallbackInfo2(0,this,cookie))return false;
             manager=app.GetCommandManager(cookie);
+            counter=new NativeCounter(app);
             return manager!=null;
         }catch{return false;}
     }
     public bool DisconnectFromSW(){
         // SOLIDWORKS owns the command tabs. Do not remove the only visible
         // tab during shutdown. Restore via the app before unloading.
-        manager=null;app=null;return true;
+        if(counter!=null)counter.Stop();
+        counter=null;manager=null;app=null;return true;
     }
-    public string Version(){return "1";}
+    public string Version(){return "2";}
     public bool RemoveTab(int kind){
-        if(kind<1||kind>3||owned[kind]==null)return false;
-        if(owned[kind].Active||owned[kind].Visible)return false;
-        if(!manager.RemoveCommandTab(owned[kind]))return false;
-        owned[kind]=null;return true;
+        if(kind<1||kind>3||owned[kind].Count==0)return false;
+        var pages=owned[kind];
+        if(pages.Any(t=>t.Active||t.Visible))return false;
+        while(pages.Count>0){
+            if(!manager.RemoveCommandTab(pages.Last()))return false;
+            pages.RemoveAt(pages.Count-1);
+        }
+        return true;
     }
     public string BuildTab(int kind,string ids){
-        CommandTab tab=null;
+        var created=new List<CommandTab>();
         try{
-            if(manager==null||kind<1||kind>3||ids==null||ids.Length>256)return "Invalid tab request.";
+            if(manager==null||kind<1||kind>3||ids==null||ids.Length>Library.All.Count*12)return "Invalid tab request.";
             var model=(IModelDoc2)app.IActiveDoc2;
             if(model==null||model.GetType()!=kind || (kind!=3&&model.GetActiveSketch2()!=null))
                 return "Document changed.";
@@ -63,25 +75,30 @@ public sealed class RibbonAddin : ISwAddin,IDarwinTab {
             app.GetRunningCommandInfo(out command,out title,out busy);
             if(busy||command>0)return "Finish the active command first.";
             int[] ordered=ids.Split(',').Select(Int32.Parse).ToArray();
-            var valid=Catalog.Sets[kind==1?0:kind].Select(t=>t.Id).ToArray();
-            if(ordered.Length<1||ordered.Length>valid.Length||ordered.Except(valid).Any()
+            if(ordered.Length<1||ordered.Any(id=>!Library.Eligible(kind,id))
                 ||ordered.Distinct().Count()!=ordered.Length)return "Unknown or duplicate button.";
-            if(manager.GetCommandTab(kind,Title)!=null)return "A Darwin Focus tab already exists.";
-            tab=manager.AddCommandTab(kind,Title);
-            if(tab==null)return "SOLIDWORKS declined the new tab.";
-            var box=tab.AddCommandTabBox();
+            var names=Library.Pages(ordered.Length);
+            if(owned[kind].Count!=0||names.Any(name=>manager.GetCommandTab(kind,name)!=null))return "A Darwin Focus tab already exists.";
             int style=(int)SolidWorks.Interop.swconst.swCommandTabButtonTextDisplay_e.swCommandTabButton_TextBelow;
-            if(box==null || !box.AddCommands(ordered,Enumerable.Repeat(style,ordered.Length).ToArray()))
-                throw new Exception("SOLIDWORKS declined the native button list.");
-            object read,styles;
-            int n=box.GetCommands(out read,out styles);
-            var result=((Array)read).Cast<object>().Select(Convert.ToInt32).ToArray();
-            if(n!=ordered.Length||!ordered.SequenceEqual(result))
-                throw new Exception("Button order differs from the requested layout.");
-            owned[kind]=tab;
-            return String.Join(",",result);
+            for(int i=0;i<names.Length;i++){
+                var tab=manager.AddCommandTab(kind,names[i]);
+                if(tab==null)throw new Exception("SOLIDWORKS declined "+names[i]+".");
+                created.Add(tab);
+                var chunk=ordered.Skip(i*Library.PageSize).Take(Library.PageSize).ToArray();
+                var box=tab.AddCommandTabBox();
+                if(box==null||!box.AddCommands(chunk,Enumerable.Repeat(style,chunk.Length).ToArray()))
+                    throw new Exception("SOLIDWORKS declined the buttons on "+names[i]+".");
+                object read,styles;
+                int n=box.GetCommands(out read,out styles);
+                var result=((Array)read).Cast<object>().Select(Convert.ToInt32).ToArray();
+                if(n!=chunk.Length||!chunk.SequenceEqual(result))
+                    throw new Exception("Unexpected buttons on "+names[i]+".");
+            }
+            owned[kind].AddRange(created);
+            return String.Join(",",ordered);
         }catch(Exception e){
-            if(tab!=null)try{manager.RemoveCommandTab(tab);}catch{}
+            created.Reverse();
+            foreach(var tab in created)try{manager.RemoveCommandTab(tab);}catch{}
             return "Could not verify the new tab. "+e.Message;
         }
     }

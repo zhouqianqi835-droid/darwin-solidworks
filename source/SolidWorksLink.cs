@@ -15,12 +15,13 @@ public class SolidWorksLink {
     int launching=-1;
     public bool Connected {get {return app!=null;}}
     public bool Watching {get {return handler!=null;}}
+    internal NativeCounter Counter(){return new NativeCounter(app);}
     internal NativeTabs Tabs(){return new NativeTabs(app);}
     internal string Busy(){return NativeTabs.Busy(app);}
     internal Ribbon RibbonLink(){
         try{
             dynamic bridge=app.GetAddInObject("{044C1797-23C4-4257-8F69-1CDFAEA43304}");
-            if(bridge!=null && bridge.Version()=="1")return new NativeRibbon(bridge);
+            if(bridge!=null && bridge.Version()=="2")return new NativeRibbon(bridge);
         }catch{}
         return null;
     }
@@ -91,6 +92,8 @@ public class SolidWorksLink {
 sealed class NativeRibbon : Ribbon {
     readonly dynamic server;
     public NativeRibbon(object obj){server=obj;}
+    public bool IsLearning(){return server.IsLearning();}
+    public bool SetLearning(bool enable){return server.SetLearning(enable);}
     public void Create(int kind,int[] ids){
         string request=String.Join(",",ids);
         string actual=server.BuildTab(kind,request);

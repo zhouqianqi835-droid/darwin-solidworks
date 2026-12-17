@@ -201,13 +201,13 @@ public partial class Darwin : Window {
     }
     void Resize(int by){
         if(tab==0&&by==0&&offer>=0&&displayed.ContainsKey(offer)&&FullyVisible(displayed[offer]))P.Rotate(offer);
-        P.Apply(Math.Max(4,Math.Min(12,P.Size+by)));
+        P.Apply(Math.Max(1,Math.Min(Tools.Length,P.Size+by)));
         Say("Focus   /   "+P.Layout.Length+" commands, including pins.");Save();Draw(false);
     }
     void FocusPage(){
         offer=P.Suggest(mode);
         Add(Row(Stack(Txt(link.Connected?"Button selection":"Your palette",18,ink,true),Cap(P.Layout.Length+" OF "+Tools.Length+"    /    "+P.Stats.Sum(e=>e.Uses)+" OPENS")),
-            Across(Btn("−",()=>Resize(-2),line),Btn("+",()=>Resize(2),line),
+            Across(Btn("−",()=>Resize(-1),line),Btn("+",()=>Resize(1),line),
             Btn("Re-rank",()=>Resize(0),line,ink))),Spacer(9),
             Cols(2,P.Layout.Select(i=>Tile(i)).ToArray()),Spacer(12));
         if(offer>=0){

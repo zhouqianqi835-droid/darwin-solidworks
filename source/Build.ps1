@@ -8,7 +8,7 @@ $options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:
     "/link:$sw\SolidWorks.Interop.sldworks.dll","/link:$sw\SolidWorks.Interop.swcommands.dll",
     "/link:$sw\SolidWorks.Interop.swconst.dll")
 $files = Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | Select-Object -ExpandProperty FullName
-& "$framework\csc.exe" @options @files "$PSScriptRoot\Native\Focus.cs" "$PSScriptRoot\Native\Checks.cs"
+& "$framework\csc.exe" @options @files "$PSScriptRoot\Native\Focus.cs" "$PSScriptRoot\Native\Checks.cs" "$PSScriptRoot\Native\Library.cs" "$PSScriptRoot\Native\Index.cs"
 if ($LASTEXITCODE) { throw 'Build failed' }
-& "$framework\csc.exe" /nologo /target:library /platform:x64 /optimize+ /codepage:65001 "/out:$PSScriptRoot\..\DarwinRibbon.dll" "/link:$sw\SolidWorks.Interop.sldworks.dll" "/link:$sw\SolidWorks.Interop.swcommands.dll" "/link:$sw\SolidWorks.Interop.swconst.dll" "/link:$sw\SolidWorks.Interop.swpublished.dll" "$PSScriptRoot\Catalog.cs" "$PSScriptRoot\Native\RibbonAddin.cs"
+& "$framework\csc.exe" /nologo /target:library /platform:x64 /optimize+ /codepage:65001 "/out:$PSScriptRoot\..\DarwinRibbon.dll" "/link:$sw\SolidWorks.Interop.sldworks.dll" "/link:$sw\SolidWorks.Interop.swcommands.dll" "/link:$sw\SolidWorks.Interop.swconst.dll" "/link:$sw\SolidWorks.Interop.swpublished.dll" "$PSScriptRoot\Catalog.cs" "$PSScriptRoot\Native\RibbonAddin.cs" "$PSScriptRoot\Native\Library.cs" "$PSScriptRoot\Native\Index.cs"
 if ($LASTEXITCODE) { throw 'Ribbon build failed' }

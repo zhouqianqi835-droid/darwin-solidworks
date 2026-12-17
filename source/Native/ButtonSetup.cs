@@ -28,7 +28,7 @@ static class ButtonSetup {
     public static void Offer(Window owner){
         try{
             if(HostOpen()){
-                Explain(owner,"Button levels put 4, 8 or 12 commands in a SOLIDWORKS tab. This add-in is experimental.\n\nIf already registered, enable Tools → Add-Ins → Darwin Focus, then click Refresh.\n\nFor first-time setup, restore the original tabs, save your work, close SOLIDWORKS, then click Button setup again. Nothing will be closed for you.");
+                Explain(owner,"The slider selects individual SOLIDWORKS commands across one or more Darwin Focus tabs. This add-in is experimental.\n\nIf already registered, enable Tools → Add-Ins → Darwin Focus, then click Refresh.\n\nFor first-time setup, restore the original tabs, save your work, close SOLIDWORKS, then click Button setup again. Nothing will be closed for you.");
                 return;
             }
             if(Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory,"restore-tabs-*.json").Length>0){

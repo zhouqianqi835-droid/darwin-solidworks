@@ -69,8 +69,8 @@ public class Book {
         if(Profiles.Length!=4)throw new InvalidDataException();
         for(int m=0;m<4;m++){
             var p=Profiles[m];int n=Catalog.Sets[m].Length;
-            if(p.Stats.Length!=n||p.Size<4||p.Size>12||p.Stats.Any(e=>e==null)
-              ||p.Layout.Length<4||p.Layout.Any(i=>i<0||i>=n)||p.Layout.Distinct().Count()!=p.Layout.Length
+            if(p.Stats.Length!=n||p.Size<1||p.Size>n||p.Stats.Any(e=>e==null)
+              ||p.Layout.Length<1||p.Layout.Any(i=>i<0||i>=n)||p.Layout.Distinct().Count()!=p.Layout.Length
               ||(p.Previous!=null&&p.Previous.Any(i=>i<0||i>=n)))throw new InvalidDataException();
         }
     }
