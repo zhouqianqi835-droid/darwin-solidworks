@@ -6,8 +6,7 @@ using System.Windows.Controls;
 using System.Collections.Generic;
 
 public partial class Darwin {
-    readonly TextBlock cadState=Txt("",12,muted);
-    readonly TextBlock cadPlan=Txt("",13,ink,true);
+    TextBlock cadState,cadPlan;
     Button applyButton;
     string previewKey;
     bool changing,preferTabs;
@@ -18,6 +17,10 @@ public partial class Darwin {
             x.Visible.Length+" tabs → "+String.Join("  +  ",x.Compact);
     }
     void StatusPanel(){
+        // Redrawing replaces the containing panel. WPF text elements must
+        // belong to just one logical parent, including during reconnects.
+        cadState=Txt("",12,muted);
+        cadPlan=Txt("",13,ink,true);
         applyButton=Btn("Checking…",ApplyNative,green,bg,36);
         applyButton.IsEnabled=false;
         switchMode=Btn("Tabs only",()=>{preferTabs=!preferTabs;RefreshNative();},line,ink,24);

@@ -17,7 +17,7 @@ async function main(){
   if(git('branch','--show-current')!=='main') throw Error('Switch to the main branch first.');
   const files=git('ls-tree','-r','--name-only','HEAD').split('\n');
   const allowed=/^(?:\.gitignore|\.gitattributes|Example-synthetic\.csv|[^/]+\.md|CITATION\.cff|Connect GitHub\.cmd|source\/(?:Native\/)?[\w-]+\.(?:cs|ps1|cjs))$/;
-  if(files.some(f=>!allowed.test(f)))throw Error('Unexpected committed files. Review them before publishing manually.');
+  if(files.some(f=>f!=='Darwin-guide.png'&&!allowed.test(f)))throw Error('Unexpected committed files. Review them before publishing manually.');
   console.log('Source files in the current commit\n'+files.join('\n'));
   console.log('\nHistory to publish\n'+git('log','--format=%h %s','main'));
   if(process.argv[2]==='--check'){

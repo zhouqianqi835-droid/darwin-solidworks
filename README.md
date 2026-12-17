@@ -1,5 +1,7 @@
 # Darwin Focus for SOLIDWORKS 2025
 
+[See the four-step visual guide](Darwin-guide.png). It uses the Darwin Sync interface with a simulated SOLIDWORKS part. The preview depends on your saved profile and visible tabs.
+
 **Start with Darwin Sync.exe.** Close the older Darwin palette first, leaving your model open. Click **Connect**. The CommandManager preview shows what will change. The palette dims unavailable commands. When SOLIDWORKS is waiting for a plane, selection, or confirmation, finish or cancel that command in SOLIDWORKS before changing tabs.
 
 1. **Re-rank** adjusts the list in Darwin. Choose **−** or **+** and star any tools to keep.

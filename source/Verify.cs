@@ -75,6 +75,9 @@ public partial class Darwin {
             d.mode=0;d.P.Apply(12);d.Go(0);
             d.heading.Children.Clear();
             d.StatusPanel();
+            d.heading.Children.Clear();
+            d.StatusPanel();
+            Check(d.cadState.Parent!=null&&d.cadPlan.Parent!=null,"Reconnect status panel");
             d.Enabled(new[]{5});
             d.Block("Finish or cancel Extruded Boss/Base in SOLIDWORKS first.","1 of 12 selected tools available. Layout changes paused.");
             Check(!d.applyButton.IsEnabled && d.displayed.Count(k=>k.Value.IsEnabled)==1 && d.displayed[5].IsEnabled,"Availability mismatch");
