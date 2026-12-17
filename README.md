@@ -1,6 +1,21 @@
 # Darwin Layout for SOLIDWORKS 2025
 
-**Open Darwin Layout.exe** with a part, assembly or drawing open. Finish any current command or sketch and click **Refresh**. Set how much to keep, review the list, and select **Apply to SOLIDWORKS and exit**. You can work directly in SOLIDWORKS. To undo, reopen Darwin with the same document type and choose **Restore original layout**.
+Choose how many toolbar tabs to keep, preview the result and work directly in SOLIDWORKS. Reopen Darwin to undo the change.
+
+**[Download Darwin for Windows x64](https://github.com/zhouqianqi835-droid/darwin-solidworks/releases/latest/download/Darwin-Setup.msi)** · [Release notes and checksums](https://github.com/zhouqianqi835-droid/darwin-solidworks/releases/latest)
+
+## Try it in a minute
+
+1. **Install.** Double-click **Darwin-Setup.msi**, choose **Install**, then **Open Darwin Layout**. Setup adds desktop and Start menu shortcuts for your Windows account. No Git, Node.js or developer tools are required.
+2. **Preview.** Open a blank part in desktop SOLIDWORKS 2025. In Darwin, click **Refresh → Whole tabs → Try half the visible tabs**. This shortcut appears with My usage on a fresh profile with at least two visible tabs. You can always drag the slider instead. Check the names marked **Keep**.
+3. **Apply.** Choose **Apply to SOLIDWORKS and exit**. Darwin closes. Check your CommandManager in SOLIDWORKS. A change can affect other files of the same document type.
+4. **Undo.** Open Darwin Layout again with that document type open. Click **Restore original layout → Restore original and exit**. Repeat for any other types you changed before uninstalling via Windows Settings → Apps.
+
+**Just exploring?** With SOLIDWORKS closed, choose **Preview with a sample part**. This simulation cannot apply changes. Whole tabs is the simplest live test. Skip **Button setup** for this test.
+
+**Classroom preview · v0.6.1.** Windows x64 with .NET Framework 4.8. The MSI is unsigned. If your school restricts installation, ask its IT team. This experimental build includes noncommercial data. See [sources and licenses](Sources.md). Command counting is optional and off by default. [Report a problem](https://github.com/zhouqianqi835-droid/darwin-solidworks/issues/new) with your SOLIDWORKS version, document type, selected mode, and expected versus actual result. Keep private models and logs out of public issues.
+
+![Darwin preview of four kept tabs in a simulated part](Darwin-layout.png)
 
 ## Choose a ranking
 
@@ -14,8 +29,6 @@ See [source details and setup](Sources.md) for limitations, credits, the optiona
 - **Individual buttons** previews actual command IDs in frequency order. Applying this mode requires the optional Darwin Focus add-in included in the program. It requests new native tabs of up to 20 buttons each. Darwin checks the returned IDs and order before hiding the stock tabs. SOLIDWORKS may decline individual commands or a whole layout.
 - Drag left for the most-used item and right for everything in the current mode. Pins are always retained and can raise the minimum. The slider moves continuously. The list rounds to whole items. Arrow keys and **− / +** change the count by one. The percentage describes how much to keep.
 - **Find** filters the preview without changing the selection. **All 3,513 IDs** includes reference entries. Items labeled **Index only** are outside the current button pool.
-
-[Simulated example with 50% of part buttons](Darwin-layout.png)
 
 ## Where the options come from
 
@@ -54,11 +67,19 @@ If the host rejects the requested button list, try a smaller selection or use **
 
 ## Restore and recovery
 
-Layouts can be shared across files of the same SOLIDWORKS document type. Keep the program and its `restore-tabs-*.json` files together. Each file records the initial selection and visible tabs for one document type. Switching levels first restores that baseline. A replacement failure attempts to return to the baseline, and an interrupted restore retains its recovery file.
+Layouts can be shared across files of the same SOLIDWORKS document type. The installer keeps Darwin and its `restore-tabs-*.json` backups in `%LOCALAPPDATA%\Darwin Layout`. Reinstalling to the same folder can recover a remaining backup. If you previously ran a portable build, restore from that copy before switching. Keep its backup files beside the original executable. Each file records the initial selection and visible tabs for one document type. Switching levels first restores that baseline. A replacement failure attempts to return to the baseline, and an interrupted restore retains its recovery file.
 
 If applying or restoring fails, check that the same add-ins are loaded and the document type matches. Click **Refresh** and restore again. For manual recovery, right-click the CommandManager tab strip and re-enable the names under `Visible` in the appropriate recovery file. If a hidden custom Darwin Focus tab survives an add-in reload, remove only that custom tab through SOLIDWORKS Customize after restoring your original tabs.
 
-## Build and verification
+## Build from source (optional)
+
+The GitHub source ZIP contains code. For the finished app use the **Download Darwin** link above. To build the classroom MSI, use the [WiX 3.14.1 binary archive](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm), Node.js and the [pinned Markov narration files](Sources.md#optional-build-with-markov) with the Windows prerequisites below. Extract the WiX tools and pass their directory and your local narration directory to the build script. It builds and tests the app before packaging it.
+
+```powershell
+.\source\Native\BuildInstaller.ps1 -WixBin '<WiX tools folder>' -MarkovFolder '<SOLIDWORKS narration folder>'
+```
+
+### App-only build and verification
 
 Use Windows x64, .NET Framework 4.8 and SOLIDWORKS 2025 in its standard installation folder. Run in PowerShell from this directory.
 
@@ -79,4 +100,4 @@ Simulations cover every button count, persisted counts, search, pins, switching 
 
 The older **Darwin Sync** palette and **Darwin Focus** tab switcher are optional. Build them with `source\Build.ps1` and `source\Native\Build.ps1` respectively.
 
-[Credits and references](CREDITS.md) · [Citation metadata](CITATION.cff) · [Private GitHub setup](GITHUB.md)
+[Credits and references](CREDITS.md) · [Citation metadata](CITATION.cff) · [Contributor guide](GITHUB.md)

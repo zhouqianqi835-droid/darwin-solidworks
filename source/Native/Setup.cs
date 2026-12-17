@@ -7,6 +7,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
+[assembly:System.Reflection.AssemblyTitle("Darwin Layout")]
+[assembly:System.Reflection.AssemblyProduct("Darwin Layout")]
+[assembly:System.Reflection.AssemblyCompany("Darwin contributors")]
+[assembly:System.Reflection.AssemblyVersion("0.6.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.6.1.0")]
+
 public partial class Darwin : Window {
     static readonly string Home=AppDomain.CurrentDomain.BaseDirectory;
     readonly SolidWorksLink link=new SolidWorksLink();
@@ -17,7 +23,7 @@ public partial class Darwin : Window {
     int selected=-1;
     bool match,canMatch,offline,restore,applying;
     string expected;
-    Button apply;
+    Button apply,quick;
     Slider range;
     TextBlock percentage,summary,coverage,details;
     TextBox query;
@@ -59,7 +65,7 @@ public partial class Darwin : Window {
     }
     public Darwin(bool test){
         testing=test;
-        Title="Darwin Layout   /   SOLIDWORKS 2025";
+        Title="Darwin Layout   /   SOLIDWORKS 2025   /   0.6.1";
         Width=602;MinWidth=556;MaxWidth=660;
         Height=Math.Min(864,SystemParameters.WorkArea.Height-20);MinHeight=460;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -98,7 +104,7 @@ public partial class Darwin : Window {
         catch(Exception ex){
             current=null;
             error=ex is System.Runtime.InteropServices.COMException?
-                "Open SOLIDWORKS 2025 and a document, then click Refresh.":ex.Message;
+                "Darwin could not connect to SOLIDWORKS 2025.":ex.Message;
         }
         Draw(error);
     }
@@ -115,11 +121,18 @@ public partial class Darwin : Window {
     void Draw(string error=""){
         panel.Children.Clear();Header();
         if(current==null){
-            Add(Txt("Waiting for SOLIDWORKS",20,ink,true),Spacer(12),
-                Box(Txt(error,14,ink),card,16),Spacer(12),
-                Txt("Finish any active command or sketch. Leave the document open and click Refresh.",14,muted),Spacer(20),
+            Add(Txt("Simplify your SOLIDWORKS toolbar",20,ink,true),Spacer(10),
+                Txt("Choose which tabs to keep. Darwin shows a preview before changing anything.",14,muted),Spacer(18),
+                Box(Stack(Cap("01   /   CONNECT",green),Spacer(6),Txt(error,14,ink,true),Spacer(5),
+                    Txt("For a first try, open a blank part in SOLIDWORKS 2025. Finish any command or sketch, then click Refresh.",13,muted),
+                    Spacer(14),Cap("02   /   PREVIEW",green),Spacer(6),
+                    Txt("Choose Whole tabs. Move the slider left and review the names marked Keep. Click Apply when ready.",13),
+                    Spacer(14),Cap("03   /   UNDO",green),Spacer(6),
+                    Txt("Reopen Darwin with the same document type and choose Restore original layout.",13)),card,16),Spacer(14),
+                Btn("Refresh",()=>Refresh(),green,bg,40),Spacer(8),
                 Btn("Preview with a sample part",()=>{offline=true;canMatch=match=false;history=SetupChecks.History();
-                    current=new Levels(SetupChecks.Part(),history,null);Draw();},line,ink,40),Spacer(8),
+                    current=new Levels(SetupChecks.Part(),history,null);Draw();},line,ink,40),Spacer(12),
+                Txt("You can change whole tabs without an add-in. Individual button changes require the optional experimental add-in.",12,muted),
                 Btn("Button setup",SetupInfo,card,blue));
             return;
         }
@@ -175,10 +188,13 @@ public partial class Darwin : Window {
         var controls=Row(range,Btn("+",()=>range.Value=selected+1,line));
         var minus=Btn("−",()=>range.Value=selected-1,line);
         DockPanel.SetDock(minus,Dock.Left);controls.Children.Insert(0,minus);
-        var auto=Btn("Frequent",()=>range.Value=current.Pick(match),soft,green,30);
-        auto.ToolTip="Cover 80% of this ranking’s total score, including pins.";
+        bool starter=!match&&current.Saved==null&&current.Source.Key==0&&current.Now.Length>1&&pool.All(x=>x.Uses==0);
+        quick=Btn(starter?"Try half the visible tabs":"Frequent",()=>{
+            range.Value=starter?Math.Ceiling(current.Now.Length/2.0):current.Pick(match);
+        },soft,green,30);
+        quick.ToolTip=starter?"Preview half the current tab count. The percentage uses all available tabs.":"Cover 80% of this ranking’s total score, including pins.";
         var percentBlock=Across(percentage,Txt("   kept",13,muted));
-        Add(Box(Stack(Row(percentBlock,auto),Spacer(7),controls,Spacer(5),
+        Add(Box(Stack(Row(percentBlock,quick),Spacer(7),controls,Spacer(5),
             Row(Cap("MOST USED"),Cap("EVERYTHING")),Spacer(10),summary,Spacer(3),coverage),card,14),Spacer(13));
         query=new TextBox{FontSize=13,Padding=M(8,6,8,6),Background=B(card),Foreground=B(ink),
             BorderBrush=B(line),CaretBrush=B(green),ToolTip="Filter the preview by name, ID or SOLIDWORKS symbol"};

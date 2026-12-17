@@ -151,6 +151,14 @@ public partial class Darwin {
     internal static void Exercise(string dir){
         var d=new Darwin(true);
         d.preferenceDir=Path.Combine(dir,Guid.NewGuid().ToString());
+        d.Draw("Darwin could not connect to SOLIDWORKS 2025.");
+        d.EditorImage(dir,"layout-welcome");
+        d.current=new Levels(SetupChecks.Part(),new Book(),null);
+        d.Draw();
+        d.quick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(d.selected!=4||d.current.Now.Length!=8||!d.apply.IsEnabled)throw new Exception("First-run preview");
+        d.EditorImage(dir,"layout-first");
+        d.selected=-1;
         d.history=SetupChecks.History();
         var t=SetupChecks.Part();
         d.current=new Levels(t,d.history,null);d.offline=true;

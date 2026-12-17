@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Darwin Layout" Language="1033" Version="0.6.1" Manufacturer="Darwin contributors"
+           UpgradeCode="3594D6AB-CDA4-4558-AEA2-CF9521F56F5B">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             Description="Darwin Layout for SOLIDWORKS 2025" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Darwin Layout is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Darwin.ico" SourceFile="$(var.Icon)" />
+    <Binary Id="Darwin.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Darwin.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/zhouqianqi835-droid/darwin-solidworks" />
+    <!-- Keep maintenance and removal in the original per-user install directory. -->
+    <Property Id="APPDIR" Secure="yes">
+      <RegistrySearch Id="ExistingInstallPath" Root="HKCU" Key="Software\Darwin Layout" Name="Path" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="FRAMEWORK48">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full"
+                      Name="Release" Id="CheckDotNet" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="Darwin Layout requires 64-bit Windows and .NET Framework 4.8.">
+      Installed OR (VersionNT64 AND FRAMEWORK48 &gt;= "#528040")
+    </Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+          <Directory Id="APPDIR" Name="Darwin Layout">
+            <Component Id="Application" Guid="B3D83BEA-4964-4F14-BCE2-12BA1118BCDB" Win64="yes">
+              <RegistryValue Root="HKCU" Key="Software\Darwin Layout" Name="Path" Type="string" Value="[APPDIR]" KeyPath="yes" />
+              <File Id="DarwinExe" Source="$(var.Root)\Darwin Layout.exe" />
+              <File Id="Credits" Source="$(var.Root)\CREDITS.md" Name="Credits.txt" />
+              <File Id="Sources" Source="$(var.Root)\Sources.md" Name="Sources.txt" />
+              <File Id="Guide" Source="$(var.Root)\README.md" Name="Readme.txt" />
+              <RemoveFolder Id="RemoveEmptyAppFolder" Directory="APPDIR" On="uninstall" />
+            </Component>
+            <Component Id="Links" Guid="CD06993C-9863-4FB8-B49E-88D46AA279CC" Win64="yes">
+              <Condition>NOT NOSHORTCUTS</Condition>
+              <RegistryValue Root="HKCU" Key="Software\Darwin Layout" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+              <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="Darwin Layout" Target="[APPDIR]Darwin Layout.exe"
+                        WorkingDirectory="APPDIR" Icon="Darwin.ico" Description="Preview, simplify or restore SOLIDWORKS 2025 tabs" />
+              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="Darwin Layout" Target="[APPDIR]Darwin Layout.exe"
+                        WorkingDirectory="APPDIR" Icon="Darwin.ico" Description="Preview, simplify or restore SOLIDWORKS 2025 tabs" />
+            </Component>
+          </Directory>
+      </Directory>
+      <Directory Id="DesktopFolder"/>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+    <Feature Id="Main" Title="Darwin Layout" Level="1">
+      <ComponentRef Id="Application" />
+      <ComponentRef Id="Links" />
+    </Feature>
+    <CustomAction Id="LaunchDarwin" FileKey="DarwinExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="ProgressDlg" />
+      <TextStyle Id="Body" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Heading" FaceName="Segoe UI" Size="15" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="Body" />
+      <Dialog Id="StartDarwin" Title="Darwin Layout Setup" Width="342" Height="197">
+        <Control Id="Logo" Type="Icon" X="15" Y="15" Width="32" Height="32" IconSize="32" Text="Darwin.ico" />
+        <Control Id="Title" Type="Text" X="53" Y="15" Width="277" Height="24" Transparent="yes" NoPrefix="yes" Text="{\Heading}Install Darwin Layout" />
+        <Control Id="Subtitle" Type="Text" X="54" Y="41" Width="266" Height="18" Text="SOLIDWORKS 2025  /  Windows x64  /  v[ProductVersion]" />
+        <Control Id="Details" Type="Text" X="18" Y="72" Width="308" Height="40" Text="Adds a desktop shortcut and Start menu entry for your account. Your SOLIDWORKS layout stays unchanged until you click Apply. The experimental add-in is optional." />
+        <Control Id="Data" Type="Text" X="18" Y="119" Width="308" Height="30" Text="For noncommercial use. Includes adapted data from Markov AI (CC BY-NC 4.0) and SpacetimeML (CC BY 4.0)." />
+        <Control Id="Line" Type="Line" X="0" Y="153" Width="342" Height="1" />
+        <Control Id="Install" Type="PushButton" X="170" Y="164" Width="76" Height="22" Default="yes" Text="&amp;Install">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="252" Y="164" Width="74" Height="22" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <Dialog Id="DarwinReady" Title="Darwin Layout Setup" Width="342" Height="164">
+        <Control Id="Title" Type="Text" X="18" Y="16" Width="310" Height="26" Text="{\Heading}Darwin Layout is ready" />
+        <Control Id="Note" Type="Text" X="18" Y="52" Width="306" Height="60" Text="Open a blank part in SOLIDWORKS 2025, then open Darwin Layout. Choose Whole tabs to try a simpler toolbar. Reopen Darwin from the desktop to restore your original tabs." />
+        <Control Id="Line" Type="Line" X="0" Y="118" Width="342" Height="1" />
+        <Control Id="Launch" Type="PushButton" X="140" Y="130" Width="112" Height="22" Default="yes" Text="&amp;Open Darwin Layout">
+          <Publish Event="DoAction" Value="LaunchDarwin" Order="1">1</Publish>
+          <Publish Event="EndDialog" Value="Return" Order="2">1</Publish>
+        </Control>
+        <Control Id="Close" Type="PushButton" X="258" Y="130" Width="68" Height="22" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+      </Dialog>
+      <Dialog Id="DarwinInstalled" Title="Darwin Layout Setup" Width="342" Height="134">
+        <Control Id="Title" Type="Text" X="18" Y="16" Width="310" Height="26" Text="{\Heading}Already installed" />
+        <Control Id="Note" Type="Text" X="18" Y="45" Width="308" Height="46" Text="Use your desktop shortcut to open Darwin Layout. To uninstall, restore any changed layouts first, then remove Darwin Layout in Windows Settings." />
+        <Control Id="Close" Type="PushButton" X="258" Y="100" Width="68" Height="22" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <AdminUISequence>
+        <Show Dialog="DarwinReady" OnExit="success">0</Show>
+      </AdminUISequence>
+      <InstallUISequence>
+        <Show Dialog="StartDarwin" Before="ProgressDlg">NOT Installed AND NOT REMOVE AND NOT ACTION="ADMIN"</Show>
+        <Show Dialog="DarwinInstalled" Before="StartDarwin">Installed AND NOT REMOVE AND NOT REINSTALL AND NOT RESUME</Show>
+        <Show Dialog="DarwinReady" OnExit="success">NOT Installed AND NOT REMOVE AND NOT ACTION="ADMIN"</Show>
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Product>
+</Wix>

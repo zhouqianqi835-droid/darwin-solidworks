@@ -11,6 +11,9 @@ view*.png
 warmup.png
 # Build products and vendor assemblies
 *.exe
+*.msi
+*.wixpdb
+*.wixobj
 *.dll
 *.pdb
 *.tlb

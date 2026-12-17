@@ -4,6 +4,7 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $sw = Join-Path $env:ProgramFiles 'SOLIDWORKS Corp\SOLIDWORKS'
 $obj = Join-Path $PSScriptRoot 'obj'
 New-Item -Path $obj -ItemType Directory -Force | Out-Null
+& "$PSScriptRoot\Brand.ps1" -OutputPath "$obj\Darwin.ico"
 & "$framework\csc.exe" /nologo /target:library /platform:x64 /optimize+ /codepage:65001 "/out:$obj\DarwinRibbon.dll" "/link:$sw\SolidWorks.Interop.sldworks.dll" "/link:$sw\SolidWorks.Interop.swcommands.dll" "/link:$sw\SolidWorks.Interop.swconst.dll" "/link:$sw\SolidWorks.Interop.swpublished.dll" "$PSScriptRoot\..\Catalog.cs" "$PSScriptRoot\RibbonAddin.cs" "$PSScriptRoot\Library.cs" "$PSScriptRoot\Index.cs"
 if ($LASTEXITCODE) {throw 'Add-in build failed'}
 $options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
@@ -13,6 +14,7 @@ $options = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:
     "/link:$sw\SolidWorks.Interop.sldworks.dll","/link:$sw\SolidWorks.Interop.swcommands.dll",
     "/link:$sw\SolidWorks.Interop.swconst.dll")
 $options += "/resource:$obj\DarwinRibbon.dll,DarwinRibbon.dll"
+$options += "/win32icon:$obj\Darwin.ico"
 if ($MarkovFolder) {
     # Optional offline aggregate for noncommercial builds. Never include a stale file.
     Add-Type -Path (Join-Path $sw 'SolidWorks.Interop.swcommands.dll')

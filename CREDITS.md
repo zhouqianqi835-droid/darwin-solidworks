@@ -4,6 +4,8 @@ Darwin is an independent Windows prototype for SOLIDWORKS 2025. The project owne
 
 ## What the code uses
 
+The per-user Windows installer is built with [WiX Toolset 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm), including the standard WixUI support dialogs. Copyright .NET Foundation and contributors. See the [WiX license](https://github.com/wixtoolset/wix3/blob/wix3141rtm/LICENSE.TXT). The app icon adapts Darwin's own chevron.
+
 The ranking options use manual annotations derived from SpacetimeML CAD-CUA (CC BY 4.0) and optional counts derived from Markov AI CAD-1K Open v2 (CC BY-NC 4.0). The GUI Grounding and Elder Research choices are adaptations. See [source details](Sources.md) for the exact inputs, changes, dataset links, method and license terms.
 
 - **Dassault Systèmes SOLIDWORKS** supplies the host application and the locally installed .NET interop assemblies. [IModelDocExtension](https://help.solidworks.com/2025/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension_members.html) and [CommandTabVisible](https://help.solidworks.com/2024/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension~CommandTabVisible.html) inform tab enumeration, selection and visibility. [Simplified Interface](https://help.solidworks.com/2025/english/WhatsNew/c_wn2025_ui_simplified_interface.htm) documents the Basic tabs. Darwin uses individual tab visibility and does not switch the entire workspace.
@@ -28,6 +30,6 @@ These repositories informed the initial brainstorming. The Windows implementatio
 
 Use the metadata in [CITATION.cff](CITATION.cff) and include the exact version or commit when reporting results. GitHub describes the format in [About CITATION files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files).
 
-Suggested citation — Darwin contributors (2026). *Darwin Layout for SOLIDWORKS 2025* (version 0.6.0) [Computer software].
+Suggested citation — Darwin contributors (2026). *Darwin Layout for SOLIDWORKS 2025* (version 0.6.1) [Computer software].
 
 No project license has been selected. This is an independent project with no vendor endorsement.

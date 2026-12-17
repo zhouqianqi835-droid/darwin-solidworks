@@ -4,10 +4,10 @@ Git stores the history on your PC. GitHub hosts a copy. Each **commit** is a sav
 
 ## After the first upload
 
-1. Sign in at [GitHub](https://github.com/login) with the account that owns the repository. From your profile menu choose **Your repositories** and open **darwin-solidworks**. Look for the **Private** badge.
+1. Open the [public project](https://github.com/zhouqianqi835-droid/darwin-solidworks). To try the app, [download the installer](https://github.com/zhouqianqi835-droid/darwin-solidworks/releases/latest/download/Darwin-Setup.msi).
 2. On **Code**, choose **main**. The README is below the file list. Open **source** to inspect the code, or click **Commits** to see what changed.
 3. For a copy of the current source, use **Code → Download ZIP**. The ZIP excludes the executable, personal usage data and SOLIDWORKS models. Follow the README to build. To keep Git history on another computer, clone the repository instead.
-4. If you want a future change uploaded, ask Codex to review the changes, commit them and push to the same private repo. Local changes stay on your PC until pushed. No new repository is needed.
+4. Pushing source code updates the public repository. To update the installer, publish a new tested release with an asset named Darwin-Setup.msi. Local changes stay on your PC until pushed.
 
 Run `git remote -v` in the project folder to see the configured address. If `origin` is already pointing to the Darwin repository, skip the first-push helper below.
 
