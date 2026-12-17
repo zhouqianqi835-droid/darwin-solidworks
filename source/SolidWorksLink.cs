@@ -15,6 +15,15 @@ public class SolidWorksLink {
     int launching=-1;
     public bool Connected {get {return app!=null;}}
     public bool Watching {get {return handler!=null;}}
+    internal NativeTabs Tabs(){return new NativeTabs(app);}
+    internal string Busy(){return NativeTabs.Busy(app);}
+    internal Ribbon RibbonLink(){
+        try{
+            dynamic bridge=app.GetAddInObject("{044C1797-23C4-4257-8F69-1CDFAEA43304}");
+            if(bridge!=null && bridge.Version()=="1")return new NativeRibbon(bridge);
+        }catch{}
+        return null;
+    }
     public string Revision;
     public Action<int> Opened;
     public void Connect(){
@@ -52,8 +61,7 @@ public class SolidWorksLink {
     public int[] Available(int mode,int[] candidates){
         return candidates.Where(i=>app.IsCommandEnabled(Catalog.Sets[mode][i].Id)).ToArray();
     }
-    // Allow only classic modeling palettes. Never touch the main menu,
-    // CommandManager, selection filters, document geometry or file operations.
+    // Classic bars have a separate recovery file from the CommandManager.
     static readonly Dictionary<int,string> allowed=new Dictionary<int,string>{
         {(int)Toolbar.swFeatureToolbar,"Features"},{(int)Toolbar.swSketchToolbar,"Sketch"},
         {(int)Toolbar.swAssemblyToolbar,"Assembly"},{(int)Toolbar.swDrawingToolbar,"Drawing"},
@@ -78,4 +86,14 @@ public class SolidWorksLink {
         if(ids.Any(i=>!app.GetToolbarVisibility(i)))throw new InvalidOperationException();
         File.Delete(file);
     }
+}
+sealed class NativeRibbon : Ribbon {
+    readonly dynamic server;
+    public NativeRibbon(object obj){server=obj;}
+    public void Create(int kind,int[] ids){
+        string request=String.Join(",",ids);
+        string actual=server.BuildTab(kind,request);
+        if(actual!=request)throw new InvalidOperationException(actual??"No verified response from Darwin Focus.");
+    }
+    public void Remove(int kind){server.RemoveTab(kind);}
 }

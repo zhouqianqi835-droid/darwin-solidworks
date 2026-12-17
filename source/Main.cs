@@ -36,13 +36,13 @@ public partial class Darwin : Window {
         if(args.Length>0 && args[0]=="--probe")return Probe(args[1]);
         bool first;
         using(var mutex=new System.Threading.Mutex(true,"Local\\DarwinSw2025Palette",out first)){
-            if(!first){MessageBox.Show("Darwin is already open.");return 0;}
+            if(!first){MessageBox.Show("Close the previous Darwin window, then reopen Darwin Sync. Leave SOLIDWORKS open.");return 0;}
             try{return new Application().Run(new Darwin(false));}
             catch(Exception ex){MessageBox.Show(ex.Message,"Darwin");return 1;}
         }
     }
     public Darwin(bool test){
-        testing=test;Title="Darwin   /   SOLIDWORKS 2025";
+        testing=test;Title="Darwin Sync   /   SOLIDWORKS 2025";
         Width=468;MinWidth=435;Height=Math.Min(760,SystemParameters.WorkArea.Height-16);
         MinHeight=490;MaxWidth=720;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Background=B(bg);Foreground=B(ink);FontFamily=new FontFamily("Segoe UI");
@@ -69,7 +69,8 @@ public partial class Darwin : Window {
             }));
         };
         timer.Interval=TimeSpan.FromMilliseconds(1250);
-        timer.Tick+=(s,e)=>Sync();
+        timer.Tick+=(s,e)=>{if(!changing&&WindowState!=WindowState.Minimized)Sync();};
+        StateChanged+=(s,e)=>{if(WindowState!=WindowState.Minimized&&link.Connected)Sync();};
         Closing+=(s,e)=>{timer.Stop();if(link.Connected)Disconnect();};
         PreviewKeyDown+=(s,e)=>{
             if(e.Key==Key.Escape){Go(0);e.Handled=true;}
@@ -111,12 +112,14 @@ public partial class Darwin : Window {
             int m=link.Context();
             if(m<0){if(ready||message.Text.IndexOf("Open a part")<0){
                 ready=false;Say("Open a part, assembly or drawing in SOLIDWORKS.");Draw();}return;}
-            if(!ready||mode!=m){mode=m;ready=true;tab=0;Say("Live   /   "+Catalog.Modes[m]+"   ·   Click a tool to start it in SOLIDWORKS.");Draw();}
+            if(!ready||mode!=m){mode=m;ready=true;tab=0;Say("Connected   /   "+Catalog.Modes[m]+"   ·   Click a tool to start it in SOLIDWORKS.");Draw();}
+            else RefreshNative();
         }catch(System.Runtime.InteropServices.COMException ex){
+            Enabled(new int[0]);Block("SOLIDWORKS is busy.");
             if(ex.ErrorCode==unchecked((int)0x80010108)||ex.ErrorCode==unchecked((int)0x800706ba)){
                 Disconnect();Say("SOLIDWORKS closed. Reconnect when ready.");
             }else Say("SOLIDWORKS is busy. Waiting for an available document.");
-        }catch{Say("Cannot read document context. Try reconnecting.");}
+        }catch{Enabled(new int[0]);Block("Cannot read document context. Try reconnecting.");}
     }
     void Bars(){
         try{
@@ -137,13 +140,14 @@ public partial class Darwin : Window {
         double y=scroll.VerticalOffset;
         displayed.Clear();heading.Children.Clear();content.Children.Clear();bottom.Children.Clear();
         bool on=link.Connected;
-        heading.Children.Add(Row(Across(Icon("logo",green,31),Stack(Txt("Darwin",23,ink,true),
-            Cap("SOLIDWORKS   /   2025"))),Across(Box(Cap(on?"● LIVE":"○ SANDBOX",on?green:blue),card,7,6),
+        heading.Children.Add(Row(Across(Icon("logo",green,31),Stack(Txt("Darwin Sync",21,ink,true),
+            Cap("SOLIDWORKS   /   2025"))),Across(Box(Cap(on?(ready?Catalog.Modes[mode].ToUpper():"CONNECTED"):"○ SANDBOX",on?green:blue),card,7,6),
             Btn(on?"Disconnect":"Connect",Connect,on?line:green,on?ink:bg,31))));
         heading.Children.Add(Spacer(14));
-        if(on)heading.Children.Add(Row(Cap((ready?Catalog.Modes[mode].ToUpper():"NO DOCUMENT")+
-            (link.Watching?"   /   NATIVE + PALETTE":"   /   PALETTE ONLY"),green),
-            Btn(File.Exists(backup)?"Restore bars":"Hide bars…",Bars,line)));
+        if(on){
+            if(ready)StatusPanel();
+            if(File.Exists(backup))heading.Children.Add(Btn("Restore classic toolbars",Bars,line));
+        }
         else heading.Children.Add(Cols(4,Catalog.Modes.Select((s,i)=>Btn(s,()=>{mode=i;Go(0);Say("Sandbox   /   "+s+" tools");},
             mode==i?line:bg,mode==i?ink:muted,29)).ToArray()));
         heading.Children.Add(Spacer(8));
@@ -153,10 +157,11 @@ public partial class Darwin : Window {
             Txt("Darwin will follow the active part, sketch, assembly or drawing.",13,muted))));
         else if(tab==0)FocusPage();else if(tab==1)ListPage();else if(tab==2)EvidencePage();else Lab();
         bottom.Children.Add(message);
-        bottom.Children.Add(Row(Cap(on?"LOCAL   /   "+link.Revision:"LOCAL   /   TEST SESSION"),
+        bottom.Children.Add(Row(Cap(on?(link.Watching?"TRACKING OPENS":"PALETTE ONLY"):"LOCAL   /   TEST SESSION"),
             Across(Btn("Ctrl K   Search",()=>{Go(1);if(ready)search.Focus();},bg,muted,27),
             Btn(Topmost?"On top  ✓":"On top",()=>{Topmost=!Topmost;Draw(false);},line,Topmost?green:ink,27))));
         scroll.ScrollToVerticalOffset(top?0:y);
+        if(on)RefreshNative();
     }
     void Add(params UIElement[] items){foreach(var x in items)content.Children.Add(x);}
     bool FullyVisible(Button b){
@@ -176,7 +181,7 @@ public partial class Darwin : Window {
         P.Log(mode,i,visible,tab==0?offer:-1);
         Say((link.Connected?"Started":"Simulated")+"   /   "+t.Name+"   ·   "+P.Stats[i].Uses+" opens in "+Catalog.Modes[mode]);
         Save();
-        if(tab!=1)Draw(false);
+        if(tab!=1)Draw(false);else RefreshNative();
     }
     UIElement Tile(int i,bool wide=false){
         Tool t=Tools[i];var e=P.Stats[i];
@@ -201,9 +206,9 @@ public partial class Darwin : Window {
     }
     void FocusPage(){
         offer=P.Suggest(mode);
-        Add(Row(Stack(Txt("Your palette",19,ink,true),Cap(P.Layout.Length+" OF "+Tools.Length+"    /    "+P.Stats.Sum(e=>e.Uses)+" OPENS")),
+        Add(Row(Stack(Txt(link.Connected?"Button selection":"Your palette",18,ink,true),Cap(P.Layout.Length+" OF "+Tools.Length+"    /    "+P.Stats.Sum(e=>e.Uses)+" OPENS")),
             Across(Btn("−",()=>Resize(-2),line),Btn("+",()=>Resize(2),line),
-            Btn("Optimize",()=>Resize(0),green,bg))),Spacer(9),
+            Btn("Re-rank",()=>Resize(0),line,ink))),Spacer(9),
             Cols(2,P.Layout.Select(i=>Tile(i)).ToArray()),Spacer(12));
         if(offer>=0){
             int i=offer;
@@ -235,6 +240,7 @@ public partial class Darwin : Window {
                 results.Children.Add(Tile(j,true));
             }
             if(displayed.Count==0)results.Children.Add(Txt("No matching commands in this context.",13,muted));
+            if(link.Connected)Enabled(new int[0]);
         };
         search.TextChanged+=(s,e)=>filter();
         Add(Cap("SEARCH   /   "+Catalog.Modes[mode].ToUpper()+"     ·     ESC TO RETURN"),Spacer(6),search,Spacer(8),results);

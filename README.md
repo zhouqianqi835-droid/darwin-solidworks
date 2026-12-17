@@ -1,8 +1,24 @@
 # Darwin Focus for SOLIDWORKS 2025
 
-Reduce the number of native CommandManager tabs in the current document type. Run the same tool again to restore the previous visibility and active tab. The optional learning palette can influence which extra tabs stay visible.
+**Start with Darwin Sync.exe.** Close the older Darwin palette first, leaving your model open. Click **Connect**. The CommandManager preview shows what will change. The palette dims unavailable commands. When SOLIDWORKS is waiting for a plane, selection, or confirmation, finish or cancel that command in SOLIDWORKS before changing tabs.
 
-## Switch layouts
+1. **Re-rank** adjusts the list in Darwin. Choose **−** or **+** and star any tools to keep.
+2. **Apply tabs to SOLIDWORKS and minimize** switches the native CommandManager to the named tabs. Without the optional add-in, this only changes whole tabs. An experimental button-level option is described below.
+3. Reopen the minimized Darwin Sync window and click **Restore SOLIDWORKS tabs** before switching layouts, unloading add-ins or closing SOLIDWORKS. Disconnecting alone leaves native tab changes in place. Changes are per document type.
+
+## Optional button matching
+
+**Experimental.** The bridge requests a new native **Darwin Focus** tab containing the selected part, assembly or drawing commands in palette order. It checks the returned command IDs before hiding other tabs. Standard command acceptance by the SOLIDWORKS tab box and live restore are unverified. If SOLIDWORKS rejects the buttons, use **Tabs only**. Existing built-in command groups are never edited.
+
+The add-in needs a one-time Windows administrator registration. It is not installed by opening Darwin Sync. Restore any compact layouts, save your work and close SOLIDWORKS first. From an elevated PowerShell in the repository folder, after building, run
+
+```powershell
+.\source\Native\Register.ps1
+```
+
+The script copies DarwinRibbon.dll to Program Files under Darwin Focus, registers the .NET COM class and adds **Darwin Focus** to the SOLIDWORKS add-in list. It does not enable automatic startup. Open SOLIDWORKS 2025, enable **Tools → Add-Ins → Darwin Focus**, and connect Darwin Sync. Use **Apply buttons to SOLIDWORKS and minimize**. Restore using the same running add-in before shutting down, since a custom tab can persist after unloading. If a previous hidden Darwin Focus tab remains, remove only that custom tab in SOLIDWORKS Customize after restoring your usual tabs. For unregistration close SOLIDWORKS and run `.\source\Native\Register.ps1 -Remove` as administrator. The inactive DLL remains on disk.
+
+## Legacy tab-only shortcut
 
 1. Open a part, assembly or drawing in the English Windows desktop version of SOLIDWORKS 2025. Finish any active sketch or in-progress command.
 2. Run **Darwin Focus.exe** from a writable folder. It selects **Basic Modeling Tools**, **Basic Assembly Tools** or **Basic Drawing Tools**. Where unavailable it tries Features, Assembly or View Layout. If no known tab exists it stops.
@@ -20,7 +36,7 @@ The native switch runs once and exits. It does not keep a monitoring process run
 
 ## Build and test
 
-Use Windows x64 with .NET Framework 4.8 and the standard SOLIDWORKS 2025 installation. In PowerShell at the repository root, run the following for native focus and the optional palette respectively.
+Use Windows x64 with .NET Framework 4.8 and the standard SOLIDWORKS 2025 installation. The first build produces the legacy switcher. The second builds Darwin Sync and DarwinRibbon.dll.
 
 ```powershell
 .\source\Native\Build.ps1

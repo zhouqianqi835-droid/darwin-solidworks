@@ -17,6 +17,21 @@ class Simulated : Tabs {
         if(on)Visible.Add(n);else Visible.Remove(n);
     }
 }
+class TestRibbon : Ribbon {
+    public Simulated View;
+    public int[] Result;
+    public bool Reject;
+    public void Create(int kind,int[] ids){
+        if(Reject)throw new InvalidOperationException("Button readback failed");
+        Result=ids.ToArray();
+        View.List=View.List.Concat(new[]{Layout.RibbonName}).ToArray();
+        View.Visible.Add(Layout.RibbonName);View.Active=Layout.RibbonName;
+    }
+    public void Remove(int kind){
+        if(View.Visible.Contains(Layout.RibbonName)||View.Active==Layout.RibbonName)throw new Exception("Tab still active");
+        View.List=View.List.Where(s=>s!=Layout.RibbonName).ToArray();
+    }
+}
 static class Checks {
     static void Assert(bool value){if(!value)throw new Exception("Layout test failed");}
     public static string Replay(Tabs original,Book b){
@@ -48,10 +63,22 @@ static class Checks {
         b.Profiles[0].Stats[5].Outside=10;
         Assert(Layout.Plan(t,b).Compact.Contains("Evaluate"));
         Replay(t,b);
+        var bridge=new TestRibbon{View=t};
+        b.Profiles[0].Apply(12);
+        Focus.Toggle(t,b,file,bridge);
+        Assert(t.Active==Layout.RibbonName && t.Visible.Count==1 && bridge.Result.Length==12);
+        Assert(bridge.Result.SequenceEqual(b.Profiles[0].Layout.Select(i=>Catalog.Sets[0][i].Id)));
+        Focus.Toggle(t,b,file,bridge);Assert(t.Visible.SetEquals(old)&&t.Active=="Features"&&!File.Exists(file));
+        bridge.Reject=true;
+        try{Focus.Toggle(t,b,file,bridge);throw new Exception("Expected failed ribbon");}catch(InvalidOperationException){}
+        Assert(t.Visible.SetEquals(old)&&t.Active=="Features"&&!File.Exists(file));
+        bridge.Reject=false;t.Fail="Sketch";
+        try{Focus.Toggle(t,b,file,bridge);throw new Exception("Expected partial hide failure");}catch(IOException){}
+        Assert(t.Visible.SetEquals(old)&&!t.List.Contains(Layout.RibbonName)&&!File.Exists(file));
         foreach(int kind in new[]{2,3}){
             var names=kind==2?new[]{"Basic Assembly Tools","Assembly","Sketch","Evaluate"}:new[]{"Basic Drawing Tools","Annotation","View Layout"};
             Replay(new Simulated{Kind=kind,List=names,Active=names[1],Visible=new HashSet<string>(names)},b);
         }
-        return "PASS: part, assembly, drawing, pins, frequent use, persisted restore, hidden baseline, reordered tabs, injected failure rollback";
+        return "PASS: part, assembly, drawing, pins, frequent use, persisted restore, hidden baseline, reordered tabs, 12 matched commands, rejected buttons, injected failure rollback";
     }
 }

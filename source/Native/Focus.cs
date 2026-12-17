@@ -18,8 +18,9 @@ sealed class NativeTabs : Tabs {
     readonly IModelDoc2 model;
     readonly IModelDocExtension ext;
     public int Kind {get;private set;}
-    public NativeTabs(){
-        app=(ISldWorks)Marshal.GetActiveObject("SldWorks.Application");
+    public NativeTabs():this((ISldWorks)Marshal.GetActiveObject("SldWorks.Application")){}
+    public NativeTabs(ISldWorks current){
+        app=current;
         if(app.RevisionNumber().Split('.')[0]!="33")throw new Exception("Open SOLIDWORKS 2025.");
         model=(IModelDoc2)app.IActiveDoc2;
         if(model==null)throw new Exception("First open a part, assembly or drawing.");
@@ -31,8 +32,27 @@ sealed class NativeTabs : Tabs {
     void Guard(){
         if(!Object.ReferenceEquals(model,app.IActiveDoc2))throw new Exception("The active document changed. Return to the original document and try again.");
     }
+    public static string Busy(ISldWorks server){
+        int id; string title; bool active;
+        server.GetRunningCommandInfo(out id,out title,out active);
+        if(!active && id<=0)return "";
+        if(String.IsNullOrWhiteSpace(title)||title.Trim()=="Message"){
+            var tool=Catalog.Sets.SelectMany(set=>set).FirstOrDefault(t=>t.Id==id);
+            title=tool==null?"the current command":tool.Name;
+        }
+        return "Finish or cancel "+title+" in SOLIDWORKS first.";
+    }
+    public void RequireIdle(){
+        Guard();string busy=Busy(app);if(busy.Length!=0)throw new InvalidOperationException(busy);
+    }
     public string[] Names(){
         Guard();return ((Array)ext.GetCommandTabs()).Cast<string>().ToArray();
+    }
+    public string[] VisibleFrom(string[] names){
+        Guard();
+        var shown=names.Where((s,i)=>ext.get_CommandTabVisible(i)).ToArray();
+        if(!names.SequenceEqual(Names()))throw new Exception("The tab list changed. Try again when the document is ready.");
+        return shown;
     }
     int Index(string name){
         var names=Names();int i=Array.IndexOf(names,name);
@@ -41,30 +61,41 @@ sealed class NativeTabs : Tabs {
     }
     public bool Shown(string name){return ext.get_CommandTabVisible(Index(name));}
     public void Show(string name,bool state){
+        RequireIdle();
         int i=Index(name);
         if(ext.get_CommandTabVisible(i)!=state)ext.set_CommandTabVisible(i,state);
         if(Shown(name)!=state)throw new Exception("SOLIDWORKS did not accept a visibility change for "+name);
     }
     public string Active {
         get{Guard();return ext.ActiveCommandTab;}
-        set{Index(value);if(Active!=value)ext.ActiveCommandTab=value;
+        set{RequireIdle();Index(value);if(Active!=value)ext.ActiveCommandTab=value;
             if(Active!=value)throw new Exception("Could not activate "+value);}
     }
 }
 sealed class Layout {
+    public const string RibbonName="Darwin Focus";
+    public int[] ButtonIds;
     public int Type;
     public string Selected;
     public string[] Visible;
     public string[] Compact;
     public string[] Added;
     public string[] Removed;
-    public static Layout Plan(Tabs tabs,Book book){
+    public static Layout Plan(Tabs tabs,Book book,bool ribbon=false){
         string[] names=tabs.Names();
         if(names.Length==0||names.Distinct().Count()!=names.Length)throw new Exception("No unique tab layout found.");
         var selected=tabs.Active;
-        var visible=names.Where(tabs.Shown).ToArray();
+        var native=tabs as NativeTabs;
+        var visible=native==null?names.Where(tabs.Shown).ToArray():native.VisibleFrom(names);
         if(!visible.Contains(selected))throw new Exception("Finish the active command and retry from a visible tab.");
         int kind=tabs.Kind;
+        if(ribbon){
+            if(names.Contains(RibbonName))throw new Exception("A Darwin Focus tab already exists. Restore the previous layout first.");
+            int m=kind==1?0:kind;
+            return new Layout{Type=kind,Selected=selected,Visible=visible,Compact=new[]{RibbonName},
+                ButtonIds=book.Profiles[m].Layout.Select(index=>Catalog.Sets[m][index].Id).ToArray(),
+                Added=new[]{RibbonName},Removed=visible};
+        }
         string[][] choices={new[]{"Basic Modeling Tools","Features"},new[]{"Basic Assembly Tools","Assembly"},new[]{"Basic Drawing Tools","View Layout"}};
         string main=choices[kind-1].FirstOrDefault(x=>names.Contains(x));
         if(main==null)throw new Exception("No supported English modeling tab was found. No changes made.");
@@ -122,27 +153,37 @@ sealed class Layout {
             throw new Exception("Some tabs could not be restored. Keep the backup and retry with the original add-ins loaded.");
     }
 }
+interface Ribbon {
+    void Create(int kind,int[] ids);
+    void Remove(int kind);
+}
 static class Focus {
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
     static readonly string Folder=AppDomain.CurrentDomain.BaseDirectory;
-    public static void Toggle(Tabs tabs,Book b,string path){
+    public static void Toggle(Tabs tabs,Book b,string path,Ribbon ribbon=null){
         if(File.Exists(path)){
             var saved=Json.Deserialize<Layout>(File.ReadAllText(path));
             saved.Restore(tabs);
+            if(saved.ButtonIds!=null&&ribbon!=null)ribbon.Remove(saved.Type);
             File.Delete(path);return;
         }
-        var plan=Layout.Plan(tabs,b);
+        var plan=Layout.Plan(tabs,b,ribbon!=null);
         if(plan.Added.Length+plan.Removed.Length==0&&plan.Selected==plan.Compact[0])return;
         string tmp=path+"."+Guid.NewGuid().ToString("N")+".new";
         File.WriteAllText(tmp,Json.Serialize(plan));
         File.Move(tmp,path);
-        try{plan.Apply(tabs);}
+        bool created=false;
+        try{
+            if(ribbon!=null){ribbon.Create(plan.Type,plan.ButtonIds);created=true;}
+            plan.Apply(tabs);
+        }
         catch{
-            try{plan.Restore(tabs);File.Delete(path);}
+            try{plan.Restore(tabs);if(created)ribbon.Remove(plan.Type);File.Delete(path);}
             catch{throw new Exception("Restore incomplete. Return to the original document and run Darwin Focus again. Keep "+path);}
             throw;
         }
     }
+#if !PALETTE
     [STAThread] public static int Main(string[] args){
         bool check=args.Length==2&&args[0]=="--check";
         bool test=args.Length==2&&args[0]=="--test";
@@ -161,7 +202,7 @@ static class Focus {
                     var plan=Layout.Plan(tabs,b);
                     File.WriteAllText(args[1],"Read only. Visible: "+plan.Visible.Length+"; planned: "+
                         String.Join(", ",plan.Compact)+"; simulated round trip: "+Checks.Replay(tabs,b));
-                }else Toggle(tabs,b,path);
+                }else {tabs.RequireIdle();Toggle(tabs,b,path);}
                 return 0;
             }catch(Exception ex){
                 if(test||check)File.WriteAllText(args[1],ex.ToString());
@@ -171,4 +212,5 @@ static class Focus {
             }
         }
     }
+#endif
 }

@@ -12,8 +12,21 @@ public partial class Darwin {
         var link=new SolidWorksLink();
         try{
             link.Connect();
-            File.WriteAllText(path,"Revision "+link.Revision+"  /  context "+link.Context()+"  /  event subscription "+link.Watching+
-                "  /  classic toolbar query "+SolidWorksLink.Names(link.Visible()));
+            int m=link.Context();
+            string report="Revision "+link.Revision+" / context "+m+" / event subscription "+link.Watching;
+            if(m>=0){
+                var b=File.Exists(data)?Book.Read(data):new Book();
+                var busy=link.Busy();
+                report+=" / available buttons "+link.Available(m,b.Profiles[m].Layout).Length+"/"+b.Profiles[m].Layout.Length;
+                if(busy.Length>0)report+=" / paused for active command";
+                else if(m==1)report+=" / paused for sketch";
+                else{
+                    var actual=link.Tabs();
+                    report+=" / "+Preview(Layout.Plan(actual,b,link.RibbonLink()!=null));
+                    report+=" / simulated restore "+Checks.Replay(actual,b);
+                }
+            }
+            File.WriteAllText(path,report);
             return 0;
         }catch(Exception ex){File.WriteAllText(path,ex.ToString());return 1;}
         finally{link.Disconnect();}
@@ -49,6 +62,7 @@ public partial class Darwin {
             Check(Book.Read(file).Export()==b.Export(),"Persistence");
             Check(RowTrial.Equivalent(new[]{10,25,40},15)&&!RowTrial.Equivalent(new[]{10,25,45},15),"Geometry");
             var d=new Darwin(true);
+            var ribbonTests=Checks.Run();
             d.Snapshot(Path.Combine(dir,"warmup.png"));
             for(int m=0;m<4;m++)for(int j=0;j<4;j++){
                 d.mode=m;d.Go(j);d.Snapshot(Path.Combine(dir,"view"+m+j+".png"));
@@ -58,7 +72,14 @@ public partial class Darwin {
                     Check(d.P.Stats[0].Picked==1 && d.P.Stats[1].Seen==1 && d.P.Stats.Last().Seen==0,"Visible button click "+m);
                 }
             }
-            File.WriteAllText(log,"PASS   "+Catalog.Sets.Sum(s=>s.Length)+" context mappings, 4 contexts, hidden drift, positive native evidence, guide, fair rotation, rank, undo, pin, sharing, bad import, persistence, pattern comparison, 16 WPF renders, simulated clicks");
+            d.mode=0;d.P.Apply(12);d.Go(0);
+            d.heading.Children.Clear();
+            d.StatusPanel();
+            d.Enabled(new[]{5});
+            d.Block("Finish or cancel Extruded Boss/Base in SOLIDWORKS first.","1 of 12 selected tools available. Layout changes paused.");
+            Check(!d.applyButton.IsEnabled && d.displayed.Count(k=>k.Value.IsEnabled)==1 && d.displayed[5].IsEnabled,"Availability mismatch");
+            d.Snapshot(Path.Combine(dir,"paused.png"));
+            File.WriteAllText(log,ribbonTests+Environment.NewLine+"PASS   "+Catalog.Sets.Sum(s=>s.Length)+" context mappings, 4 contexts, hidden drift, positive native evidence, guide, fair rotation, rank, undo, pin, sharing, bad import, persistence, pattern comparison, 17 WPF renders, simulated clicks, active command pause and 1/12 enabled");
             return 0;
         }catch(Exception ex){File.WriteAllText(log,ex.ToString());return 1;}
     }

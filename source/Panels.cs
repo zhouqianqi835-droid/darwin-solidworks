@@ -14,8 +14,8 @@ public partial class Darwin {
             Spacer(10),Box(Stack(Cap("EXTERNAL DATA    /    "+count+" SHARED TOOLS",blue),Spacer(5),
             Txt("Import an aggregate CSV to influence the next optimization. Export includes your local exposure and choice counts only.",12,muted),
             Spacer(6),Across(Btn("Import CSV",Import,line),Btn("Export CSV",Export,line),
-            Btn("Clear shared",()=>{Data.ClearShared();Save();Draw(false);Say("Shared counts cleared. Optimize to re-rank.");},line)))),
-            Spacer(12),Row(Cap("RANKED TOOLS   /   "+Catalog.Modes[mode].ToUpper()),Btn("Optimize",()=>{Resize(0);Go(0);},green,bg)),
+            Btn("Clear shared",()=>{Data.ClearShared();Save();Draw(false);Say("Shared counts cleared. Re-rank when ready.");},line)))),
+            Spacer(12),Row(Cap("RANKED TOOLS   /   "+Catalog.Modes[mode].ToUpper()),Btn("Re-rank",()=>{Resize(0);Go(0);},green,bg)),
             Spacer(5));
         foreach(int i in P.Rank(Tools.Length)){
             var e=P.Stats[i];
@@ -37,7 +37,7 @@ public partial class Darwin {
         try{
             if(new FileInfo(dialog.FileName).Length>131072)throw new InvalidDataException();
             int n=Data.Import(File.ReadAllLines(dialog.FileName));
-            Say("Replaced shared counts with "+n+" rows. Optimize when ready.");Save();Draw(false);
+            Say("Replaced shared counts with "+n+" rows. Re-rank when ready.");Save();Draw(false);
         }catch{Say("Invalid CSV. Use the supplied column names and known tool names.");}
     }
     void Export(){
@@ -68,7 +68,7 @@ public partial class Darwin {
             Spacer(9),Txt(same?"Match   /   "+lastTrial+" cuts → 1 cut + 1 pattern":"Rejected   /   Last hole would miss by 5 mm",15,same?green:"#FFB49B",true),
             Spacer(5),Txt("This checks a row of coordinates only. No CAD model is opened or modified.",12,muted))),Spacer(12),
             Box(Stack(Cap("LEARNING TEST",green),Spacer(5),
-            Txt("Start a fresh sandbox with 6 simulated cut opens. Try Optimize, then inspect which tools stayed at zero exposure.",13,ink),
+            Txt("Start a fresh sandbox with 6 simulated cut opens. Try Re-rank, then inspect which tools stayed at zero exposure.",13,ink),
             Spacer(8),Btn(link.Connected?"Disconnect to try the sandbox":"Load repeated cuts",()=>{
                 if(link.Connected){Say("Disconnect first to keep experiments out of live history.");return;}
                 demo=new Book();mode=0;
