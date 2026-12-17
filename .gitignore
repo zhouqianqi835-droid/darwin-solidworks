@@ -1,0 +1,38 @@
+# Local-only history, test runs and layout recovery
+*.json
+*.json.new
+*.csv
+!Example-synthetic.csv
+restore-*.txt
+*.log
+*.tmp
+tests.txt
+view*.png
+warmup.png
+# Build products and vendor assemblies
+*.exe
+*.dll
+*.pdb
+*.tlb
+*.zip
+*.reg
+*.user
+*.suo
+.vs/
+bin/
+obj/
+# CAD documents and local configuration
+*.[sS][lL][dD]*
+*.step
+*.stp
+*.iges
+*.igs
+*.x_t
+*.dxf
+*.dwg
+.env*
+*.key
+*.pem
+*.pfx
+Thumbs.db
+Desktop.ini

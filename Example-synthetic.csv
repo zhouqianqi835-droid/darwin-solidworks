@@ -1,0 +1,9 @@
+context,command,shown,chosen
+Part,Mirror,100,55
+Part,Circular Pattern,70,30
+Sketch,Center Rectangle,90,52
+Sketch,Mirror Entities,45,18
+Assembly,Hole Alignment,86,52
+Assembly,Interference Detection,90,32
+Drawing,Auto Balloon,95,43
+Drawing,Detail View,72,26
