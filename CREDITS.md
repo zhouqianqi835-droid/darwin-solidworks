@@ -1,0 +1,29 @@
+# Credits and provenance
+
+Darwin is an independent Windows prototype for SOLIDWORKS 2025. The project owner proposed using SOLIDWORKS and identified the feedback loop caused by hiding low-use commands. OpenAI Codex assisted with the design, implementation, documentation and tests.
+
+## What the code uses
+
+- **Dassault Systèmes SOLIDWORKS** supplies the host application and the locally installed .NET interop assemblies. [IModelDocExtension](https://help.solidworks.com/2025/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension_members.html) and [CommandTabVisible](https://help.solidworks.com/2024/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.IModelDocExtension~CommandTabVisible.html) inform tab enumeration, selection and visibility. [Simplified Interface](https://help.solidworks.com/2025/english/WhatsNew/c_wn2025_ui_simplified_interface.htm) documents the Basic tabs. Darwin uses individual tab visibility and does not switch the entire workspace.
+- The palette references [SOLIDWORKS command identifiers](https://help.solidworks.com/2025/english/api/swcommands/SolidWorks.Interop.swcommands~SolidWorks.Interop.swcommands.swCommands_e.html) and [ISldWorks](https://help.solidworks.com/2025/english/api/sldworksapi/SolidWorks.Interop.sldworks~SolidWorks.Interop.sldworks.ISldWorks_members.html). The four learning hints have [individual documentation links](Start%20here.md#guide-sources).
+- **Microsoft** supplies Windows, the .NET Framework C# compiler, COM interoperability, WPF and Windows Forms. Builds use installed components. This source repository excludes vendor binaries.
+- The example CSV is synthetic. Scores, thresholds, tab grouping and simulated examples are project design choices, not usage statistics or recommendations supplied by SOLIDWORKS.
+
+## Earlier design references
+
+These repositories informed the initial brainstorming. The Windows implementation was written separately. It imports no code, assets or libraries from these four projects.
+
+| Reference | Idea considered |
+| --- | --- |
+| [godhiraj-code/vandal](https://github.com/godhiraj-code/vandal) | Testing interfaces by changing visible elements |
+| [puppeteer/replay](https://github.com/puppeteer/replay) | Replaying interactions in a browser |
+| [plurid/uitive](https://github.com/plurid/uitive) | Adapting controls to usage |
+| [viliusle/miniPaint](https://github.com/viliusle/miniPaint) | Possible browser test application before choosing SOLIDWORKS |
+
+## Citing Darwin
+
+Use the metadata in [CITATION.cff](CITATION.cff) and include the exact version or commit when reporting results. GitHub describes the format in [About CITATION files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files).
+
+Suggested citation — Darwin contributors (2026). *Darwin Focus for SOLIDWORKS 2025* (version 0.2.0) [Computer software].
+
+No project license has been selected. This is an independent project with no vendor endorsement.

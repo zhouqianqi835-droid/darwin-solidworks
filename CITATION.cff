@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use Darwin in your work, please cite this software and identify the Git commit you used."
+title: "Darwin Focus for SOLIDWORKS 2025"
+type: software
+authors:
+  - name: "Darwin contributors"
+version: "0.2.0"
+date-released: 2026-12-17
