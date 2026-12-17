@@ -1,4 +1,17 @@
-# Connect this Git repository to GitHub
+# Using Darwin on GitHub
+
+Git stores the history on your PC. GitHub hosts a copy. Each **commit** is a saved version. **Push** sends those versions to GitHub.
+
+## After the first upload
+
+1. Sign in at [GitHub](https://github.com/login) with the account that owns the repository. From your profile menu choose **Your repositories** and open **darwin-solidworks**. Look for the **Private** badge.
+2. On **Code**, choose **main**. The README is below the file list. Open **source** to inspect the code, or click **Commits** to see what changed.
+3. For a copy of the current source, use **Code → Download ZIP**. The ZIP excludes the executable, personal usage data and SOLIDWORKS models. Follow the README to build. To keep Git history on another computer, clone the repository instead.
+4. If you want a future change uploaded, ask Codex to review the changes, commit them and push to the same private repo. Local changes stay on your PC until pushed. No new repository is needed.
+
+Run `git remote -v` in the project folder to see the configured address. If `origin` is already pointing to the Darwin repository, skip the first-push helper below.
+
+## First upload only, if there is no existing remote
 
 Git is already initialized on the original machine. **Connect GitHub.cmd** is a first-push helper for Windows with Git for Windows, Git Credential Manager and Node.js 18 or newer. You control when it opens a browser and when it sends commits.
 

@@ -22,9 +22,21 @@ Numbers are targets. Pins can increase the count, and available tabs can limit i
 
 ## How the recommendation works
 
-Darwin reads locally saved usage counts, shared evidence and pins from the optional [Darwin Sync palette](Start%20here.md). It initially suggests Balanced. After ten opens in the current context it suggests the smallest ranked set covering at least 80% of recorded opens, or Detailed if none reaches that target. The estimate describes your saved history, not every command available in a stock tab.
+**The preset sizes are design choices.** The part catalog has 19 supported commands. Darwin considers all 19 when ranking them. A 4-button layout takes the first four, an 8-button layout takes the first eight and a 12-button layout takes the first twelve. Pinned commands come first and can expand a preset. Detailed is a reduced layout. Restore brings back the original SOLIDWORKS tabs.
 
-Tab mode starts with the Basic tab for the current document type and falls back to Features, Assembly or View Layout. Extra groups are ranked by local use and shared evidence, preserving pins where possible. Layout mode does not log usage or monitor SOLIDWORKS after it exits. You can select any level without recording anything.
+Darwin reads saved counts from the optional [Darwin Sync palette](Start%20here.md). An open can be a test or a command canceled later. Finishing an operation and creating a valid feature are not measured. The catalog and ranking code are in [Catalog.cs](source/Catalog.cs), [Learning.cs](source/Learning.cs) and [Levels.cs](source/Native/Levels.cs).
+
+| Input | Effect on the ranking |
+| --- | --- |
+| Pins | Keep these tools first. |
+| Palette choices and exposures | Reward choosing a tool when it was available and fully visible. A hidden tool accumulates no missed opportunities. |
+| Other supported opens observed by Darwin Sync | Add evidence that the command is useful without assuming that other commands were visible. |
+| Starting order | Favors earlier catalog entries when history is sparse. |
+| Optional imported CSV | Adds a limited contribution from shared choices and exposures. There is no automatic community feed. The example CSV is synthetic. |
+
+Darwin suggests Balanced below ten recorded opens in the current context. From ten onward it suggests the smallest ranked preset covering at least 80% of recorded opens. If none qualifies it suggests Detailed. These are heuristics. For example, if the top four account for 14 of 20 opens and the top eight account for 18, Balanced wins. This measures past use and cannot predict a new task.
+
+Tab mode uses a separate rule. It starts with the Basic tab for the current document type and falls back to Features, Assembly or View Layout. Extra groups are ranked by local use and shared evidence, preserving pins where possible. A four-command recommendation does not imply that the Basic tab contains precisely those four commands. Layout mode does not log usage or monitor SOLIDWORKS after it exits. You can select any level without recording anything.
 
 ## Optional one-time button setup
 
