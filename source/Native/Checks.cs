@@ -1,0 +1,57 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+
+class Simulated : Tabs {
+    public string[] List;
+    public HashSet<string> Visible;
+    public string Fail;
+    public int Kind {get;set;}
+    public string[] Names(){return List;}
+    public string Active {get;set;}
+    public bool Shown(string n){return Visible.Contains(n);}
+    public void Show(string n,bool on){
+        if(Fail==n){Fail=null;throw new IOException("Simulated write failure");}
+        if(!List.Contains(n)||!on&&Active==n)throw new Exception("Bad toggle "+n);
+        if(on)Visible.Add(n);else Visible.Remove(n);
+    }
+}
+static class Checks {
+    static void Assert(bool value){if(!value)throw new Exception("Layout test failed");}
+    public static string Replay(Tabs original,Book b){
+        var names=original.Names();var visible=names.Where(original.Shown).ToArray();
+        var t=new Simulated{Kind=original.Kind,List=names,Visible=new HashSet<string>(visible),Active=original.Active};
+        var p=Layout.Plan(t,b);
+        p.Apply(t);
+        Assert(t.Visible.SetEquals(p.Compact)&&t.Active==p.Compact[0]);
+        t.List=names.Reverse().ToArray();
+        p.Restore(t);
+        Assert(t.Visible.SetEquals(visible)&&t.Active==original.Active);
+        return "PASS";
+    }
+    public static string Run(){
+        var b=new Book();
+        var t=new Simulated{Kind=1,List=new[]{"Basic Modeling Tools","Features","Sketch","Evaluate","Simulation","CAM","MBD"},
+            Active="Features",Visible=new HashSet<string>{"Features","Sketch","Evaluate","Simulation","CAM"}};
+        var old=t.Visible.ToArray();
+        Replay(t,b);
+        var file=Path.Combine(Path.GetTempPath(),"darwin-test-"+Guid.NewGuid()+".json");
+        Focus.Toggle(t,b,file);Assert(t.Visible.SetEquals(new[]{"Basic Modeling Tools"})&&File.Exists(file));
+        t.List=t.List.Reverse().ToArray();
+        Focus.Toggle(t,b,file);Assert(t.Visible.SetEquals(old)&&t.Active=="Features"&&!File.Exists(file));
+        t.Fail="Sketch";
+        try{Focus.Toggle(t,b,file);throw new Exception("Expected failure");}catch(IOException){}
+        Assert(t.Visible.SetEquals(old)&&t.Active=="Features"&&!File.Exists(file));
+        b.Profiles[1].Stats[0].Pin=true;
+        Assert(Layout.Plan(t,b).Compact.Contains("Sketch"));
+        b.Profiles[0].Stats[5].Outside=10;
+        Assert(Layout.Plan(t,b).Compact.Contains("Evaluate"));
+        Replay(t,b);
+        foreach(int kind in new[]{2,3}){
+            var names=kind==2?new[]{"Basic Assembly Tools","Assembly","Sketch","Evaluate"}:new[]{"Basic Drawing Tools","Annotation","View Layout"};
+            Replay(new Simulated{Kind=kind,List=names,Active=names[1],Visible=new HashSet<string>(names)},b);
+        }
+        return "PASS: part, assembly, drawing, pins, frequent use, persisted restore, hidden baseline, reordered tabs, injected failure rollback";
+    }
+}

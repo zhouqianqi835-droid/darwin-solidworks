@@ -1,5 +1,9 @@
 # Darwin for SOLIDWORKS 2025
 
+**For a simpler interface inside SOLIDWORKS**, open the desired document and run **Darwin Focus.exe**. Run it again in the same document type to restore the previous tabs. Read [the native layout guide](README.md) before using it. Leave the restore JSON files beside the executable.
+
+## Optional learning palette
+
 Darwin is a portable Windows x64 companion. Run **Darwin.exe** from a writable folder. It starts in a separate, temporary sandbox. No installer, API key or SOLIDWORKS license is needed for the sandbox. Live mode uses your installed SOLIDWORKS 2025 session.
 
 ## Try it in two minutes

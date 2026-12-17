@@ -1,6 +1,6 @@
 # Local-only history, test runs and layout recovery
 *.json
-*.json.new
+*.new
 *.csv
 !Example-synthetic.csv
 restore-*.txt
